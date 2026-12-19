@@ -126,6 +126,14 @@ main{max-width:560px;margin:0 auto;padding:0 14px}
 .frow2 button{border:0;border-radius:10px;background:#ebe5d3;font-weight:800}
 select.field{appearance:none;-webkit-appearance:none}
 #fdCode{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;min-height:260px;white-space:pre;overflow:auto}
+#bxCanvas{width:46%;max-width:230px;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.3);flex:none;background:#fff}
+.gal{display:flex;gap:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:8px 16px 8px;margin:0 -16px}
+.gal button{flex:none;width:148px;border:2px solid var(--rule);background:#fff;border-radius:12px;padding:6px 6px 8px;font-weight:700;font-size:13px;display:flex;flex-direction:column;gap:5px;align-items:center;color:var(--ink)}
+.gal canvas{width:100%;border-radius:6px;display:block}
+.gal button[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+#openBox{width:100%;margin-top:22px;color:var(--paper);border-color:rgba(251,248,239,.7)}
+.bxpick{display:flex;gap:8px;align-items:center;margin-top:6px}
+.bxpick .field{flex:1;min-width:0}
 #fdCanvas,#bdCanvas{width:44%;max-width:220px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.3);flex:none;background:#fff}
 .err{color:var(--danger);font-weight:700;font-size:14px}
 .trow{display:grid;grid-template-columns:54px 1fr 44px 44px 38px;gap:6px;margin-bottom:6px}
@@ -274,7 +282,8 @@ details>*:last-child{margin-bottom:12px}
   </section>
 
   <section id="pages" aria-label="Sheets"></section>
-  <p class="foot">Photos stay on this device.<span>v1.18</span></p>
+  <button class="btn ghost" id="openBox">▣ Make a box for these cards</button>
+  <p class="foot">Photos stay on this device.<span>v1.20</span></p>
 </main>
 
 <div class="bar"><div>
@@ -574,6 +583,41 @@ details>*:last-child{margin-bottom:12px}
   <div class="row end"><button class="btn small ghost" id="bdPhoto">Use a photo instead</button><button class="btn small danger" id="bdRemove">Remove backing</button></div>
 </div>
 
+<!-- Card box -->
+<div class="sheet" id="box" role="dialog" aria-modal="true" aria-label="Card box">
+  <div class="grab"></div>
+  <div class="shd"><b>Card box</b><button class="btn small dark" data-done>Done</button></div>
+  <div class="edtop">
+    <canvas id="bxCanvas" aria-label="Box sheet preview"></canvas>
+    <div class="edctl">
+      <label class="lbl">Cards to hold<input class="field" id="bxN" inputmode="numeric" autocomplete="off"></label>
+      <div class="lbl">Cards printed on</div>
+      <div class="chips" id="bxT" style="margin:0"></div>
+      <label class="lbl">Depth in mm<input class="field" id="bxD" inputmode="decimal" autocomplete="off" placeholder="worked out"></label>
+    </div>
+  </div>
+  <p class="hint" id="bxInfo" style="margin-top:10px"></p>
+  <h3>Design ideas</h3>
+  <p class="hint">Made from your cards and their colours. Tap one to use it, then adjust it below.</p>
+  <div class="gal" id="bxGallery" role="group" aria-label="Design ideas"></div>
+  <button class="btn small ghost" id="bxIdeas">↻ More ideas</button>
+  <h3>Artwork</h3>
+  <input class="field" id="bxTitle" placeholder="Title on the box" maxlength="34" autocomplete="off" aria-label="Title on the box">
+  <label class="switch"><input type="checkbox" id="bxSides"><span>Title on the sides and lid</span></label>
+  <div class="lbl" style="margin-top:8px">Front panel</div>
+  <div class="chips" id="bxFront" data-slot="front" style="margin:0"></div>
+  <div class="bxpick" id="bxFrontPick"></div>
+  <div class="lbl" style="margin-top:10px">Back panel</div>
+  <div class="chips" id="bxBack" data-slot="back" style="margin:0"></div>
+  <div class="bxpick" id="bxBackPick"></div>
+  <div class="lbl" style="margin-top:10px">Everywhere else</div>
+  <div class="chips" id="bxBg" style="margin:0"></div>
+  <div class="bxpick" id="bxBgPick"></div>
+  <h3>Colours</h3>
+  <div class="cols" id="bxCols"></div>
+  <div class="row end"><button class="btn small ghost" id="bxPdf">PDF</button><button class="btn small primary" id="bxPrint">Print box</button></div>
+</div>
+
 <!-- Balance table -->
 <div class="sheet" id="balance" role="dialog" aria-modal="true" aria-label="Balance table">
   <div class="grab"></div>
@@ -663,7 +707,7 @@ async function keep(id, blob) {
   try { await DB.put('blobs', id, { buf: await blob.arrayBuffer(), type: blob.type }); } catch (e) { persistOK = false; }
 }
 let LAYOUTS = [];                 // [{ id, name, date, state }]
-const inLayouts = id => LAYOUTS.some(L => (L.state.items || []).some(x => x.id === id) || (L.state.back && L.state.back.id === id));
+const inLayouts = id => LAYOUTS.some(L => stateIds(L.state).includes(id));
 function drop(id) {               // forget an image; its file is kept while any saved layout still uses it
   const im = imgs.get(id); if (im) URL.revokeObjectURL(im.src); imgs.delete(id); thumbs.delete(id);
   const fx = fxCache.get(id); if (fx) { fx.cv.width = 0; fxCache.delete(id); } trims.delete(id);
@@ -694,6 +738,7 @@ async function restore() {
     for (const it of m.items || []) { try { if (await load(it)) S.items.push(it); } catch (e) {} }
     if (m.back) { try { if (m.back.design || await load(m.back)) S.back = m.back; } catch (e) {} }
     S.set.series = Object.assign({ name: '', auto: false }, S.set.series);
+    for (const id of Object.values((S.set.box || {}).imgs || {})) { try { await loadBlob(id); } catch (e) {} }
   } catch (e) { persistOK = false; }
 }
 
@@ -1693,7 +1738,7 @@ $('#addAs').onclick = e => { const b = e.target.closest('button'); if (b) { S.se
 function pickPhotos() { const i = $('#pick'); i.value = ''; i.click(); }
 $('#pick').onchange = e => { if (e.target.files.length) addFiles(e.target.files, S.set.add || 'photo'); };
 let pickOneFor = 'back';
-$('#pickBack').onchange = e => { const f = e.target.files[0]; if (f) (pickOneFor === 'card' ? replacePhoto(f) : setBack(f)); };
+$('#pickBack').onchange = e => { const f = e.target.files[0]; if (f) (pickOneFor.startsWith('box:') ? boxImage(f, pickOneFor.slice(4)) : pickOneFor === 'card' ? replacePhoto(f) : setBack(f)); };
 $('#addPhotos').onclick = () => pickPhotos();
 const pickOne = who => { pickOneFor = who; $('#pickBack').value = ''; $('#pickBack').click(); };
 $('#backTile').onclick = () => { if (!hasBack()) pickOne('back'); else if (S.back.design) bdOpen(); else openEditor(S.back, true); };
@@ -2177,17 +2222,19 @@ async function printNow() {
   } catch (e) { toast('Sorry — printing could not start. Try PDF instead.'); console.error(e); busy(false); }
 }
 let pdfURL, pdfFile;
-function showPDF(blob, nPages, duplex) {
+function showPDF(blob, nPages, duplex, box) {
   if (pdfURL) URL.revokeObjectURL(pdfURL);
   pdfURL = URL.createObjectURL(blob); pdfFile = null;
-  try { pdfFile = new File([blob], 'Card sheets.pdf', { type: 'application/pdf' }); } catch (e) {}
+  const fname = box ? 'Card box.pdf' : 'Card sheets.pdf'; $('#dl').download = fname;
+  try { pdfFile = new File([blob], fname, { type: 'application/pdf' }); } catch (e) {}
   const canShare = !!(pdfFile && navigator.canShare && navigator.canShare({ files: [pdfFile] }));
   $('#share').style.display = canShare ? '' : 'none';
   $('#open').href = pdfURL; $('#dl').href = pdfURL;
-  $('#doneMeta').textContent = `${nPages} A4 page${nPages > 1 ? 's' : ''} · ${(blob.size / 1048576).toFixed(1)} MB · cards 63 × ${S.set.h} mm`;
+  $('#doneMeta').textContent = box ? `1 A4 page · ${(blob.size / 1048576).toFixed(1)} MB · box ${box}` : `${nPages} A4 page${nPages > 1 ? 's' : ''} · ${(blob.size / 1048576).toFixed(1)} MB · cards 63 × ${S.set.h} mm`;
   const tips = $('#tips'); tips.textContent = '';
   const tip = (b, rest) => { const li = el('li'); li.append(el('b', null, b), document.createTextNode(rest)); tips.append(li); };
   tip('Print at 100%', ' (“Actual size”, not “Fit to page”).');
+  if (box) { tip('Use card,', ' around 200 to 300 gsm, single-sided.'); tip('Cut the solid lines,', ' then score and fold the dashed ones with the print on the outside.'); tip('Glue the white tab', ' inside the far side panel. Tuck the bottom in first.'); return openSheet('#done'); }
   if (duplex) { tip('Double-sided, flip on long edge.', ' Odd pages are fronts, even pages are backs.'); tip('No duplex?', ' Print single-sided and glue each front to the page after it.'); }
   tip('Cut along the crop marks', ' — cards share edges, so one cut separates two.');
   openSheet('#done');
@@ -2221,8 +2268,8 @@ $('#pickJson').onchange = async e => {
 };
 
 /* ───────── saved layouts ───────── */
-const snap = () => JSON.parse(JSON.stringify({ items: S.items, back: S.back, set: { h: S.set.h, marks: S.set.marks, tt: S.set.tt, series: S.set.series, finBack: !!S.set.finBack } }));
-const stateIds = st => (st.items || []).map(x => x.id).concat(st.back ? [st.back.id] : []);
+const snap = () => JSON.parse(JSON.stringify({ items: S.items, back: S.back, set: { h: S.set.h, marks: S.set.marks, tt: S.set.tt, series: S.set.series, finBack: !!S.set.finBack, box: S.set.box } }));
+const stateIds = st => (st.items || []).map(x => x.id).concat(st.back ? [st.back.id] : [], Object.values((((st.set || {}).box) || {}).imgs || {}));
 function lyRender() {
   const box = $('#lyList'); box.textContent = '';
   if (!LAYOUTS.length) box.append(el('p', 'hint', 'No saved layouts yet.'));
@@ -2254,7 +2301,8 @@ async function loadLayout(L, ask) {
   S.items = []; S.back = null; Object.assign(S.set, st.set || {}, { layout: L.name }); S.set.tt.cats = pad6(S.set.tt.cats || []);
   for (const it of st.items || []) { try { if (await loadBlob(it.id)) S.items.push(it); else missing++; } catch (e) { missing++; } }
   if (st.back) { try { if (st.back.design || await loadBlob(st.back.id)) S.back = st.back; } catch (e) {} }
-  S.set.series = Object.assign({ name: '', auto: false }, st.set && st.set.series);
+  S.set.series = Object.assign({ name: '', auto: false }, st.set && st.set.series); S.set.box = (st.set && st.set.box) || null;
+  for (const id of Object.values((S.set.box || {}).imgs || {})) { try { await loadBlob(id); } catch (e) {} }
   const now = stateIds(S); before.forEach(id => { if (!now.includes(id)) drop(id); });
   save(); done(); toast(missing ? `Loaded · ${missing} photo${missing > 1 ? 's' : ''} missing` : `Loaded “${L.name}”`);
 }
@@ -2621,6 +2669,209 @@ $('#bdFull').onclick = () => vwOpen({ backOnly: true });
 $('#bdPhoto').onclick = () => { done(); pickOne('back'); };
 $('#bdRemove').onclick = () => { S.back = null; save(); done(); };
 
+/* ───────── card box: a tuck-box net sized to the cards, on one A4 sheet of card ───────── */
+const BOX0 = { n: 0, t: .3, depth: 0, title: '', sides: true, front: 'auto', frontCard: '', back: 'title', backCard: '', bg: 'plain', bgCard: '', imgs: {}, c1: '#2a5bd7', c2: '#101b3f', ink: '#ffd34d' };
+function boxSet() { const B = S.set.box = Object.assign({}, BOX0, S.set.box); B.imgs = B.imgs || {}; return B; }
+function boxDims() {                 // inside size = card + a little room; depth from the number of cards and how thick each is
+  const B = boxSet(), n = B.n > 0 ? B.n : Math.max(1, expanded().length), W = CARD_W + 2, H = S.set.h + 2, g = 14, tk = 14, m = 6;
+  let D = B.depth > 0 ? +B.depth : Math.max(8, Math.ceil(n * B.t + 2));
+  const maxP = Math.floor((PAGE_W - 2 * m - g - 2 * W) / 2), maxL = Math.min(Math.floor((PAGE_H - 2 * m - g - 2 * W) / 2), Math.floor((PAGE_W - 2 * m - H - 2 * tk) / 2));
+  const tooDeep = D > Math.max(maxP, maxL); D = clamp(D, 6, Math.max(maxP, maxL)); const land = D > maxP;
+  const LW = land ? PAGE_H : PAGE_W, LH = land ? PAGE_W : PAGE_H, netW = g + 2 * W + 2 * D, netH = 2 * (D + tk) + H, room = LH - netH, ox = (LW - netW) / 2, oy = room > 36 ? (room - 20) / 2 : room / 2;
+  return { n, W, H, D, g, tk, land, tooDeep, holds: Math.max(1, Math.floor((D - 2) / B.t)), LW, LH, netW, netH, ox, oy };
+}
+function boxArt(slot) {              // what a panel really shows, falling back to the title when its choice isn't available
+  const B = boxSet(); let k = B[slot]; if (k === 'auto') k = hasBack() ? 'back' : S.items.length ? 'card' : 'title';
+  if (k === 'back' && !hasBack()) k = 'title';
+  if (k === 'card') { const it = S.items.find(x => x.id === B[slot + 'Card']) || S.items[0]; return it ? { k, it } : { k: 'title' }; }
+  if (k === 'img') { const im = imgs.get(B.imgs[slot]); return im ? { k, im } : { k: 'title' }; }
+  return { k };
+}
+function coverImg(c, im, x, y, w, h) { const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.max(w / iw, h / ih), sw = w / k, sh = h / k; c.drawImage(im, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h); }
+function drawBox(c, PW, PH, lite) {  // everything below is in millimetres
+  const B = boxSet(), d = boxDims(), s = PW / PAGE_W, { W, H, D, g, tk } = d;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#fff'; c.fillRect(0, 0, PW, PH); c.scale(s, s);
+  if (d.land) { c.translate(PAGE_W, 0); c.rotate(Math.PI / 2); }
+  const { netW, netH, ox, oy } = d;
+  const xA = ox + g, xB = xA + W, xC = xB + D, xD = xC + W, xE = xD + D, yT = oy + tk + D, yB = yT + H, df = Math.max(4, Math.min(D - 1, 20)), cx = xC + W / 2;
+  const title = String(B.title || setName() || tr('app.title')).trim(), wrapIt = B.bg === 'wrap' ? (S.items.find(x => x.id === B.bgCard) || S.items[0]) : null, bgIm = B.bg === 'img' ? imgs.get(B.imgs.bg) : wrapIt ? imgs.get(wrapIt.id) : null;
+  const tongue = (y0, dir, cont) => { const y1 = y0 + dir * tk, r = Math.min(7, tk - 2), a = xA + .8, b = xB - .8; if (cont) c.lineTo(a, y0); else c.moveTo(a, y0); c.lineTo(a, y1 - dir * r); c.arcTo(a, y1, a + r, y1, r); c.lineTo(b - r, y1); c.arcTo(b, y1, b, y1 - dir * r, r); c.lineTo(b, y0); };
+  const dust = (x1, x2, y0, dir) => { c.moveTo(x1, y0); c.lineTo(x1 + 1.5, y0 + dir * df); c.lineTo(x2 - 1.5, y0 + dir * df); c.lineTo(x2, y0); };
+  const printed = () => { c.beginPath(); c.rect(xA, yT, xE - xA, H); c.rect(xA, yT - D, W, D); c.rect(xA, yB, W, D); tongue(yT - D, -1); c.closePath(); tongue(yB + D, 1); c.closePath(); for (const [a, b] of [[xB, xC], [xD, xE]]) { dust(a, b, yT, -1); c.closePath(); dust(a, b, yB, 1); c.closePath(); } };
+  // background of every printed part
+  c.save(); printed(); c.clip();
+  if (bgIm) coverImg(c, bgIm, ox, oy, netW, netH);
+  else {
+    const gr = c.createLinearGradient(0, oy, 0, oy + netH); gr.addColorStop(0, B.c1); gr.addColorStop(1, B.c2); c.fillStyle = gr; c.fillRect(ox, oy, netW, netH);
+    c.globalAlpha = .17; c.fillStyle = c.strokeStyle = B.ink;
+    if (B.bg === 'dots') for (let y = oy + 3, r = 0; y < oy + netH; y += 5, r++) for (let x = ox + 3 + (r % 2) * 3; x < ox + netW; x += 6) { c.beginPath(); c.arc(x, y, .85, 0, Math.PI * 2); c.fill(); }
+    else if (B.bg === 'diamonds' || B.bg === 'stripes') { c.lineWidth = B.bg === 'stripes' ? 1.8 : .4; for (let k = -netH; k < netW + netH; k += B.bg === 'stripes' ? 6 : 8) { c.beginPath(); c.moveTo(ox + k, oy); c.lineTo(ox + k + netH, oy + netH); c.stroke(); if (B.bg === 'diamonds') { c.beginPath(); c.moveTo(ox + k, oy + netH); c.lineTo(ox + k + netH, oy); c.stroke(); } } }
+    c.globalAlpha = 1;
+  }
+  c.restore();
+  // lettering: outlined when it sits on a picture
+  const text = (t, x, y, wgt, size, min, maxW) => { do { c.font = `${wgt} ${size}px ${TF}`; if (c.measureText(t).width <= maxW) break; size -= .25; } while (size > min); if (bgIm) { c.lineJoin = 'round'; c.lineWidth = size * .16; c.strokeStyle = 'rgba(0,0,0,.65)'; c.strokeText(t, x, y); } c.fillText(t, x, y); return size; };
+  c.fillStyle = B.ink; c.textAlign = 'center'; c.textBaseline = 'middle';
+  // front and back panels
+  const off = document.createElement('canvas');
+  const panel = (slot, x) => {
+    const a = boxArt(slot);
+    if (a.k === 'img') { c.save(); c.beginPath(); c.rect(x, yT, W, H); c.clip(); coverImg(c, a.im, x, yT, W, H); c.restore(); }
+    else if (a.k === 'back' || a.k === 'card') {
+      off.width = Math.max(60, Math.round(CARD_W * s)); off.height = Math.round(off.width * S.set.h / CARD_W); const o = off.getContext('2d');
+      if (a.k === 'back') drawBackFin(o, off.width, off.height, 'none', lite ? 380 : undefined, lite); else drawCard(o, off.width, off.height, a.it, lite ? 380 : undefined, lite);
+      c.drawImage(off, x + (W - CARD_W) / 2, yT + (H - S.set.h) / 2, CARD_W, S.set.h);
+    } else {
+      let size = 10.5, lines; c.fillStyle = B.ink;
+      do { size -= .5; c.font = `800 ${size}px ${TF}`; lines = []; let line = ''; for (const w of title.split(/\s+/)) { const t2 = line ? line + ' ' + w : w; if (c.measureText(t2).width > W - 12 && line) { lines.push(line); line = w; } else line = t2; } if (line) lines.push(line); } while (size > 3.5 && (lines.length > 3 || lines.some(l => c.measureText(l).width > W - 10)));
+      const lh = size * 1.14, y0 = yT + H * .42 - (lines.length - 1) * lh / 2; lines.forEach((l, i) => text(l, x + W / 2, y0 + i * lh, '800', size, size, W));
+      const ry = y0 + (lines.length - 1) * lh + size * .95; c.fillRect(x + W / 2 - 9, ry, 18, .7); text(`${d.n} card${d.n === 1 ? '' : 's'}`, x + W / 2, ry + 6.5, '700', 4.2, 3, W - 12);
+    }
+  };
+  panel('back', xA); panel('front', xC); off.width = off.height = 0;
+  c.fillStyle = B.ink; c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (B.sides !== false) {
+    const turned = (x, y, rot, t, max, maxW) => { c.save(); c.translate(x, y); c.rotate(rot); text(t, 0, 0, '800', max, 2.2, maxW); c.restore(); }, fs = Math.min(D * .5, 7);
+    turned(xB + D / 2, yT + H / 2, -Math.PI / 2, title, fs, H - 12); turned(xD + D / 2, yT + H / 2, Math.PI / 2, title, fs, H - 12);
+    turned(xA + W / 2, yT - D / 2, Math.PI, title, fs, W - 8);                                        // upside down here, so it reads the right way up once the lid is closed
+    turned(xA + W / 2, yB + D / 2, 0, `${d.n} card${d.n === 1 ? '' : 's'}`, Math.min(D * .4, 4.5), W - 8);
+  }
+  // thumb notch and glue tab
+  c.beginPath(); c.arc(cx, yT, 9, 0, Math.PI); c.closePath(); c.fillStyle = '#fff'; c.fill();
+  c.save(); c.translate(ox + g / 2 + 1, yT + H / 2); c.rotate(-Math.PI / 2); c.fillStyle = '#9a9a9a'; c.font = `700 3.4px ${TF}`; c.fillText('GLUE', 0, 0); c.restore();
+  // cut lines (solid)
+  c.setLineDash([]); c.lineJoin = 'round'; c.lineCap = 'butt'; c.strokeStyle = '#111'; c.lineWidth = .3; c.beginPath();
+  c.moveTo(xA, yT); c.lineTo(ox, yT + 6); c.lineTo(ox, yB - 6); c.lineTo(xA, yB);
+  c.moveTo(xA, yT); c.lineTo(xA, yT - D); tongue(yT - D, -1, true); c.lineTo(xB, yT - D); c.lineTo(xB, yT);
+  c.moveTo(xA, yB); c.lineTo(xA, yB + D); tongue(yB + D, 1, true); c.lineTo(xB, yB + D); c.lineTo(xB, yB);
+  for (const [a, b] of [[xB, xC], [xD, xE]]) { dust(a, b, yT, -1); dust(a, b, yB, 1); }
+  c.moveTo(xC, yT); c.lineTo(cx - 9, yT); c.arc(cx, yT, 9, Math.PI, 0, true); c.lineTo(xD, yT);
+  c.moveTo(xC, yB); c.lineTo(xD, yB); c.moveTo(xE, yT); c.lineTo(xE, yB); c.stroke();
+  // fold lines (dashed, black and white alternating so they show on any artwork)
+  const folds = () => { c.beginPath(); for (const x of [xA, xB, xC, xD]) { c.moveTo(x, yT); c.lineTo(x, yB); } for (const y of [yT, yT - D, yB, yB + D]) { c.moveTo(xA, y); c.lineTo(xB, y); } for (const [a, b] of [[xB, xC], [xD, xE]]) for (const y of [yT, yB]) { c.moveTo(a, y); c.lineTo(b, y); } c.stroke(); };
+  c.lineWidth = .3; c.setLineDash([1.5, 1.5]); c.strokeStyle = '#111'; c.lineDashOffset = 0; folds(); c.strokeStyle = '#fff'; c.lineDashOffset = 1.5; folds(); c.setLineDash([]); c.lineDashOffset = 0;
+  // key
+  if (d.LH - (oy + netH) > 15) {
+    c.fillStyle = '#444'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; const ky = oy + netH + 9;
+    c.font = `500 3.1px ${TF}`; c.fillText('Solid line: cut.   Dashed line: score, then fold with the print outside.   Glue the white tab inside the far side panel.', ox, ky, netW);
+    c.fillText(`Holds ${d.n} card${d.n === 1 ? '' : 's'}  ·  inside ${W} × ${H} × ${D} mm  ·  print at 100% on card`, ox, ky + 5, netW);
+  }
+  c.restore();
+}
+const bx = { raf: 0 };
+function bxDraw() {
+  cancelAnimationFrame(bx.raf);
+  bx.raf = requestAnimationFrame(() => {
+    const c = $('#bxCanvas'), d = boxDims(); c.width = 720; c.height = Math.round(720 * PAGE_H / PAGE_W); c.style.aspectRatio = `${PAGE_W}/${PAGE_H}`;
+    try { drawBox(c.getContext('2d'), c.width, c.height, true); } catch (e) { console.error(e); } if (pin.bx) pin.bx();
+    $('#bxInfo').textContent = `Holds ${d.n} card${d.n === 1 ? '' : 's'}. Inside ${d.W} × ${d.H} × ${d.D} mm.` + (d.land ? ' Printed sideways on the sheet to fit.' : '') + (d.tooDeep ? ` That many won't fit one A4 box: this is the deepest that fits and holds about ${d.holds}, so split the set across two boxes.` : '');
+  });
+}
+const BX_ART = [['title', 'Title'], ['back', 'Backing'], ['card', 'A card'], ['img', 'Own picture']], BX_BG = [['plain', 'Plain'], ['dots', 'Dots'], ['diamonds', 'Diamonds'], ['stripes', 'Stripes'], ['wrap', 'A card’s photo'], ['img', 'Own picture']];
+function bxSync() {
+  const B = boxSet(); $('#bxN').value = B.n > 0 ? B.n : ''; $('#bxN').placeholder = String(Math.max(1, expanded().length)); $('#bxD').value = B.depth > 0 ? B.depth : ''; $('#bxTitle').value = B.title || ''; $('#bxTitle').placeholder = setName() || tr('app.title'); $('#bxSides').checked = B.sides !== false;
+  document.querySelectorAll('#bxT button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === B.t)));
+  for (const slot of ['front', 'back']) {
+    const cur = B[slot] === 'auto' ? boxArt(slot).k : B[slot], box = $(slot === 'front' ? '#bxFrontPick' : '#bxBackPick'); box.textContent = '';
+    document.querySelectorAll(`#${slot === 'front' ? 'bxFront' : 'bxBack'} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cur)));
+    if (cur === 'card') {
+      const sel = el('select', 'field'); sel.setAttribute('aria-label', 'Which card'); if (!S.items.length) sel.append(el('option', null, 'No cards yet'));
+      S.items.forEach((x, i) => { const o = el('option', null, `${i + 1}. ${cardName(x) || 'Card ' + (i + 1)}`); o.value = x.id; o.selected = x.id === B[slot + 'Card']; sel.append(o); });
+      sel.onchange = () => { B[slot + 'Card'] = sel.value; save(); bxDraw(); }; box.append(sel);
+    } else if (cur === 'img') { const b = el('button', 'btn small ghost', imgs.get(B.imgs[slot]) ? 'Change picture' : 'Choose picture'); b.onclick = () => pickOne('box:' + slot); box.append(b); }
+    else if (cur === 'back' && !hasBack()) box.append(el('span', 'hint', 'No backing set yet, so the title shows.'));
+  }
+  document.querySelectorAll('#bxBg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === B.bg)));
+  const bp = $('#bxBgPick'); bp.textContent = '';
+  if (B.bg === 'wrap') {
+    const sel = el('select', 'field'); sel.setAttribute('aria-label', 'Which card’s photo'); if (!S.items.length) sel.append(el('option', null, 'No cards yet'));
+    S.items.forEach((x, i) => { const o = el('option', null, `${i + 1}. ${cardName(x) || 'Card ' + (i + 1)}`); o.value = x.id; o.selected = x.id === B.bgCard; sel.append(o); });
+    sel.onchange = () => { B.bgCard = sel.value; save(); bxDraw(); }; bp.append(sel);
+  }
+  if (B.bg === 'img') { const b = el('button', 'btn small ghost', imgs.get(B.imgs.bg) ? 'Change picture' : 'Choose picture'); b.onclick = () => pickOne('box:bg'); bp.append(b); }
+  document.querySelectorAll('#bxCols input').forEach(i => { i.value = B[i.dataset.k]; });
+  bxDraw();
+}
+async function boxImage(file, slot) {
+  toast('Loading picture…', true);
+  try { const r = await importFile(file), B = boxSet(), old = B.imgs[slot], id = uid(); await keep(id, r.blob); B.imgs[slot] = id; if (slot === 'bg') B.bg = 'img'; else B[slot] = 'img'; if (old) drop(old); save(); bxSync(); toast('Picture added'); }
+  catch (e) { toast("That image couldn't be read"); }
+}
+for (const [v, l] of [[.1, 'Paper'], [.3, 'Card'], [.5, 'Thick or glued']]) { const b = el('button', null, l); b.dataset.v = v; $('#bxT').append(b); }
+for (const id of ['#bxFront', '#bxBack']) for (const [v, l] of BX_ART) { const b = el('button', null, l); b.dataset.v = v; $(id).append(b); }
+for (const [v, l] of BX_BG) { const b = el('button', null, l); b.dataset.v = v; $('#bxBg').append(b); }
+for (const [k, v] of [['c1', 'Top'], ['c2', 'Bottom'], ['ink', 'Lettering']]) { const l = el('label'), i = el('input'); i.type = 'color'; i.dataset.k = k; l.append(i, document.createTextNode(v)); $('#bxCols').append(l); }
+// design ideas: a handful of ready-made looks built from the set's own cards, backing and colours
+const hex2 = v => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0');
+function hslHex(h, s2, l) { const a = s2 * Math.min(l, 1 - l), f = n => { const k = (n + h * 12) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return '#' + hex2(f(0)) + hex2(f(8)) + hex2(f(4)); }
+function hueOf(im) {                 // the picture's leading colour, weighted towards its more vivid parts
+  try {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 24; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 24, 24); const d = x.getImageData(0, 0, 24, 24).data;
+    let r = 0, g = 0, b = 0, wt = 0; for (let i = 0; i < d.length; i += 4) { const w = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) + 6; r += d[i] * w; g += d[i + 1] * w; b += d[i + 2] * w; wt += w; }
+    r /= wt * 255; g /= wt * 255; b /= wt * 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), df = mx - mn; if (df < .04) return { h: .6, s: .1 };
+    const h = (mx === r ? ((g - b) / df + 6) % 6 : mx === g ? (b - r) / df + 2 : (r - g) / df + 4) / 6; return { h, s: clamp(df / (1 - Math.abs(mx + mn - 1) + .001), 0, 1) };
+  } catch (e) { return { h: .6, s: .6 }; }
+}
+const inkFor = h => Math.abs(h - .13) < .1 ? '#ffffff' : '#ffd34d';       // gold lettering, unless the box itself is yellow
+function boxIdeas() {
+  const B = boxSet(), keep = { n: B.n, t: B.t, depth: B.depth, title: B.title, imgs: B.imgs, sides: true }, cards = S.items, any = k => cards.length ? cards[(rnd(cards.length) + k) % cards.length].id : '';
+  const base = hasBack() ? 'back' : cards.length ? 'card' : 'title', src = hasBack() && !S.back.design ? imgs.get(S.back.id) : cards[0] && imgs.get(cards[0].id);
+  const A = src ? hueOf(src) : { h: Math.random(), s: .6 }, C = cards.length ? hueOf(imgs.get(cards[rnd(cards.length)].id)) : { h: (A.h + .33) % 1, s: .6 };
+  const pal = (h, s2) => ({ c1: hslHex(h, clamp(s2 + .15, .45, .8), .46), c2: hslHex(h, clamp(s2 + .2, .45, .85), .15), ink: inkFor(h) }), opp = (A.h + .5) % 1;
+  const list = [
+    ['Classic', Object.assign({ front: base, frontCard: any(0), back: 'title', bg: 'plain' }, pal(A.h, A.s))],
+    ['Showcase', Object.assign({ front: cards.length ? 'card' : base, frontCard: any(0), back: cards.length > 1 ? 'card' : 'title', backCard: any(1), bg: 'stripes' }, pal(C.h, C.s))],
+    ['Night and gold', { front: base, frontCard: any(2), back: 'title', bg: pick(['dots', 'diamonds']), c1: '#2c2c36', c2: '#08080c', ink: '#f2c94c' }],
+    ['Big title', { front: 'title', back: cards.length ? 'card' : 'title', backCard: any(3), bg: 'diamonds', c1: hslHex(opp, .7, .5), c2: hslHex(opp, .75, .2), ink: '#ffffff' }],
+    cards.length ? ['Photo wrap', { front: 'title', back: 'title', bg: 'wrap', bgCard: any(4), c1: '#333333', c2: '#111111', ink: '#ffffff' }]
+                 : ['Bright', { front: 'title', back: 'title', bg: 'stripes', c1: hslHex((A.h + .2) % 1, .8, .55), c2: hslHex((A.h + .2) % 1, .8, .3), ink: '#ffffff' }],
+  ];
+  return list.map(([name, o]) => [name, Object.assign({}, BOX0, keep, o)]);
+}
+function bxGallery() {
+  const box = $('#bxGallery'), d = boxDims(), page = document.createElement('canvas'); box.textContent = ''; page.width = 520; page.height = Math.round(520 * PAGE_H / PAGE_W);
+  const k = page.width / PAGE_W, pad = 2, r = d.land ? [PAGE_W - d.oy - d.netH, d.ox, d.netH, d.netW] : [d.ox, d.oy, d.netW, d.netH];        // where the box sits on the sheet, in mm
+  for (const [name, cand] of boxIdeas()) {
+    const saved = S.set.box; S.set.box = cand; try { drawBox(page.getContext('2d'), page.width, page.height, true); } catch (e) { console.error(e); } finally { S.set.box = saved; }
+    const b = el('button'), cv = el('canvas'); cv.width = Math.round((r[2] + 2 * pad) * k); cv.height = Math.round((r[3] + 2 * pad) * k);
+    cv.getContext('2d').drawImage(page, (r[0] - pad) * k, (r[1] - pad) * k, cv.width, cv.height, 0, 0, cv.width, cv.height);
+    b.append(cv, document.createTextNode(name)); b.setAttribute('aria-label', `Use the ${name} design`); b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => { S.set.box = Object.assign({}, cand); save(); bxSync(); box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); toast(`Using “${name}”`); };
+    box.append(b);
+  }
+  page.width = page.height = 0;
+}
+$('#bxIdeas').onclick = bxGallery;
+const bxEdit = (fn, sync) => { fn(boxSet()); save(); if (sync) bxSync(); else bxDraw(); };
+$('#openBox').onclick = () => { bxSync(); bxGallery(); $('#box').scrollTop = 0; openSheet('#box'); };
+$('#bxN').oninput = e => bxEdit(B => { B.n = Math.max(0, parseInt(e.target.value, 10) || 0); });
+$('#bxD').oninput = e => bxEdit(B => { B.depth = Math.max(0, parseFloat(e.target.value) || 0); });
+$('#bxT').onclick = e => { const b = e.target.closest('button'); if (b) bxEdit(B => { B.t = +b.dataset.v; }, true); };
+$('#bxTitle').oninput = e => bxEdit(B => { B.title = e.target.value; });
+$('#bxSides').onchange = e => bxEdit(B => { B.sides = e.target.checked; });
+for (const id of ['#bxFront', '#bxBack']) $(id).onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const slot = $(id).dataset.slot;
+  bxEdit(B => { B[slot] = b.dataset.v; }, true); if (b.dataset.v === 'img' && !imgs.get(boxSet().imgs[slot])) pickOne('box:' + slot);
+};
+$('#bxBg').onclick = e => { const b = e.target.closest('button'); if (!b) return; bxEdit(B => { B.bg = b.dataset.v; }, true); if (b.dataset.v === 'img' && !imgs.get(boxSet().imgs.bg)) pickOne('box:bg'); };
+$('#bxCols').addEventListener('input', e => { const k = e.target.dataset.k; if (k) bxEdit(B => { B[k] = e.target.value; }); });
+async function boxPage() { const c = document.createElement('canvas'); c.width = 2480; c.height = 3508; drawBox(c.getContext('2d'), c.width, c.height, false); const bytes = await jpegBytes(c); c.width = c.height = 0; return { bytes, w: 2480, h: 3508 }; }
+$('#bxPdf').onclick = async () => {
+  toast('Preparing the box…', true);
+  try { const im = await boxPage(), d = boxDims(); $('#toast').classList.remove('show'); closeSheets();
+    showPDF(buildPDF([{ ops: `q ${n3(PAGE_W)} 0 0 ${n3(PAGE_H)} 0 0 cm /I0 Do Q\n`, used: [0] }], [im]), 1, false, `${d.W} × ${d.H} × ${d.D} mm inside`); }
+  catch (e) { console.error(e); toast('Sorry — the box could not be made'); }
+};
+$('#bxPrint').onclick = async () => {
+  if (typeof window.print !== 'function') { toast('This browser can’t print directly. Use PDF instead.'); return; }
+  toast('Preparing the box…', true);
+  try {
+    const im = await boxPage(); clearPrint(); const u = URL.createObjectURL(new Blob([im.bytes], { type: 'image/jpeg' })); printURLs.push(u);
+    const d = el('div', 'ppage'), i = new Image(); i.alt = ''; i.style.cssText = 'left:0;top:0;width:210mm;height:297mm'; d.append(i); $('#printRoot').append(d);
+    await new Promise(res => { i.onload = i.onerror = res; i.src = u; }); $('#toast').classList.remove('show'); window.print();
+  } catch (e) { console.error(e); toast('Sorry — printing could not start. Try PDF instead.'); }
+};
+
 /* ───────── names ───────── */
 $('#openNames').onclick = () => {
   const box = $('#nmList'); box.textContent = '';
@@ -2873,7 +3124,7 @@ document.addEventListener('visibilitychange', () => { try { if (!AC) return; if 
 
 /* ───────── boot ───────── */
 $('#logo').src = document.querySelector('link[rel="apple-touch-icon"]').href;
-pin.ed = pinPreview('#edit', '#edCanvas'); pin.fd = pinPreview('#fdes', '#fdCanvas'); pin.bd = pinPreview('#bdes', '#bdCanvas');
+pin.ed = pinPreview('#edit', '#edCanvas'); pin.fd = pinPreview('#fdes', '#fdCanvas'); pin.bd = pinPreview('#bdes', '#bdCanvas'); pin.bx = pinPreview('#box', '#bxCanvas');
 refreshLabels(); render(); musUI();
 restore().then(() => { refreshLabels(); render(); musUI(); });
 </script>
