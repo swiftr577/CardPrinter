@@ -161,6 +161,10 @@ select.field{appearance:none;-webkit-appearance:none}
 #vwBar{display:flex;align-items:center;gap:10px;color:#fff;min-height:48px}
 #vwBar button{min-width:48px;height:48px;border-radius:14px;border:0;background:rgba(255,255,255,.16);color:#fff;font-weight:700;font-size:16px;padding:0 14px}
 #vwPos{font-size:14px;opacity:.75;min-width:58px;text-align:center}
+#help h3{margin-top:18px}
+#help ul{margin:6px 0 0;padding-left:20px;font-size:15px;line-height:1.45}
+#help li{margin-bottom:5px}
+#help ul ul{margin-top:4px}
 .foot{color:var(--paper);opacity:.6;font-size:13px;text-align:center;margin:22px 0 0}
 .foot span{opacity:.7;margin-left:6px}
 
@@ -279,11 +283,12 @@ details>*:last-child{margin-bottom:12px}
       <button class="btn ghost" id="openNames">Names</button>
       <button class="btn ghost" id="openSetup">Setup</button>
     </div>
+    <button class="linkbtn" id="openTips">Tips for printing</button>
   </section>
 
   <section id="pages" aria-label="Sheets"></section>
   <button class="btn ghost" id="openBox">▣ Make a box for these cards</button>
-  <p class="foot">Photos stay on this device.<span>v1.20</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.22</span></p>
 </main>
 
 <div class="bar"><div>
@@ -454,6 +459,7 @@ details>*:last-child{margin-bottom:12px}
     <a class="btn ghost" id="dl" download="Card sheets.pdf" style="text-decoration:none">Download</a>
   </div>
   <ol id="tips"></ol>
+  <button class="linkbtn" id="doneTips">More tips for printing</button>
   <div class="row end"><span></span><button class="btn small dark" id="doneClose">Close</button></div>
 </div>
 
@@ -551,6 +557,16 @@ details>*:last-child{margin-bottom:12px}
   <label class="switch"><input type="checkbox" id="suAuto"><span>Number cards automatically (001/024)</span></label>
   <label class="switch"><input type="checkbox" id="suFinBack"><span>Special-finish cards get a matching backing</span></label>
   <p class="hint">The set name and number print on Monster, Fantasy, Duel and your own frames. Saved with each layout.</p>
+  <h3>Printer alignment</h3>
+  <p class="hint">Optional, and off unless you turn it on. If your printer puts the backs slightly off from the fronts, this shifts every back to cancel it. Directions are as you look at the back of the printed sheet.</p>
+  <label class="switch"><input type="checkbox" id="ngOn"><span>Nudge the backs</span></label>
+  <div id="ngBox">
+    <div class="row" style="margin-top:8px"><div class="step"><button id="ngL" aria-label="Nudge backs left">←</button><output id="ngX" style="min-width:128px"></output><button id="ngR" aria-label="Nudge backs right">→</button></div></div>
+    <div class="row" style="margin-top:8px"><div class="step"><button id="ngU" aria-label="Nudge backs up">↑</button><output id="ngY" style="min-width:128px"></output><button id="ngD" aria-label="Nudge backs down">↓</button></div></div>
+  </div>
+  <button class="linkbtn" id="suTips">When and how to use this: tips for printing</button>
+  <h3>New photos</h3>
+  <label class="switch"><input type="checkbox" id="suTrim"><span>Trim plain edges on new photos</span></label>
   <h3>Types</h3>
   <p class="hint" style="margin-bottom:6px">Symbol, name and two colours. Used by Monster and Duel cards.</p>
   <div id="suTypes"></div>
@@ -618,6 +634,62 @@ details>*:last-child{margin-bottom:12px}
   <div class="row end"><button class="btn small ghost" id="bxPdf">PDF</button><button class="btn small primary" id="bxPrint">Print box</button></div>
 </div>
 
+<!-- Tips for printing -->
+<div class="sheet" id="help" role="dialog" aria-modal="true" aria-label="Tips for printing">
+  <div class="grab"></div>
+  <div class="shd"><b>Tips for printing</b><button class="btn small dark" data-done>Done</button></div>
+  <h3>Before you print</h3>
+  <ul>
+    <li><b>Print one sheet first</b> and check it before printing the rest.</li>
+    <li><b>Print at 100%.</b> In the print options choose “Actual size” or 100%, not “Fit to page”. A card should measure 63 mm wide.</li>
+    <li><b>Print or PDF:</b> Print opens the printer straight away. PDF is the more exact route, because a PDF keeps its size and the app can’t control scaling when it prints directly.</li>
+    <li><b>Paper:</b> card of about 200 to 300 gsm feels like a real card. Tell the printer it is card or heavy paper.</li>
+  </ul>
+  <h3>Double-sided</h3>
+  <ul>
+    <li>Choose <b>double-sided, flip on the long edge</b>. Odd pages are fronts and even pages are backs.</li>
+    <li>Flipping on the short edge puts the backs upside down.</li>
+    <li><b>No double-sided printing?</b> Print single-sided and glue each front to the page after it, or print the odd pages, turn the stack over and print the even pages.</li>
+  </ul>
+  <h3>If the backs don’t line up with the fronts</h3>
+  <ul>
+    <li>The app puts every back in the exact mirror position of its front, so a small shift comes from one of these:
+      <ul>
+        <li><b>Scaled to fit:</b> the page was shrunk to fit the printer’s margins and is no longer centred. Because backs are mirrored, a sideways shift shows up doubled.</li>
+        <li><b>Printer tolerance:</b> most home printers feed the second side a millimetre or two off, and it can vary from sheet to sheet.</li>
+        <li><b>The backing picture:</b> its border is thicker on one side, so it looks off even when the print lines up.</li>
+      </ul>
+    </li>
+    <li><b>The light test:</b> the crop marks print in the same place on both sides. Hold a sheet up to a light and compare them.
+      <ul>
+        <li><b>Marks line up, picture doesn’t:</b> it is the backing picture. Open the backing and use zoom, drag, the stretch sliders or Trim plain edges.</li>
+        <li><b>Marks are off by the same amount every time:</b> use the nudge below.</li>
+        <li><b>Marks are off by a different amount each sheet:</b> it is the printer. A nudge can only halve it.</li>
+      </ul>
+    </li>
+    <li><b>The nudge:</b> in Setup under Printer alignment, turn on “Nudge the backs” and tap the arrows, half a millimetre at a time. Directions are as you look at the back of the sheet. It is off unless you turn it on, and the fronts never move.</li>
+    <li><b>Hide what is left:</b> a backing with no border near the edge, such as a pattern or a full photo, hides a small shift far better than one with a neat frame.</li>
+  </ul>
+  <h3>Cutting</h3>
+  <ul>
+    <li>Cut along the crop marks in the margins, from the front. Cards share edges, so one cut separates two.</li>
+    <li>A steel ruler and craft knife, or a guillotine, gives straighter edges than scissors.</li>
+    <li>Crop marks can be turned off on the main screen.</li>
+  </ul>
+  <h3>Pictures that don’t fill the card</h3>
+  <ul>
+    <li><b>Trim plain edges</b> is on for new photos. It cuts off a white or single-colour border so the picture reaches the edge.</li>
+    <li>A photo taken against a plain wall or sky may be cropped tighter than you want. Turn Trim off on that card, or for all new photos in Setup.</li>
+    <li><b>Fill</b> crops to fill, <b>Fit</b> shows the whole picture with white space, <b>Stretch</b> fills both ways without cropping.</li>
+  </ul>
+  <h3>The box</h3>
+  <ul>
+    <li>Print at 100% on card, single-sided. Try it on plain paper first to check the fit.</li>
+    <li>Cut the solid lines. Score the dashed lines with a blunt point and a ruler, then fold with the print on the outside.</li>
+    <li>Glue the white tab inside the far side panel. Tuck the bottom in first.</li>
+  </ul>
+</div>
+
 <!-- Balance table -->
 <div class="sheet" id="balance" role="dialog" aria-modal="true" aria-label="Balance table">
   <div class="grab"></div>
@@ -661,7 +733,9 @@ const TT_COLS = [['#ff6a5c', '#b3261e'], ['#49a8ff', '#1552b0'], ['#3fcb76', '#1
 const pad6 = a => Array.from({ length: 6 }, (_, i) => a[i] || '');
 /* ───────── names: every label can be overridden in CFG.labels ───────── */
 const DEF_LEVELS = ['Basic', 'Stage 1', 'Stage 2'];
-const CFG = { frames: [], labels: {}, levels: DEF_LEVELS.slice(), packs: [] }; let cfgVer = 0;
+const CFG = { frames: [], labels: {}, levels: DEF_LEVELS.slice(), packs: [], nudge: { on: false, x: 0, y: 0 } }; let cfgVer = 0;   // nudge: mm to shift every back, +x right, +y down, seen from the back
+const normNudge = v => { const x = clamp(Math.round((+(v && v.x) || 0) * 2) / 2, -10, 10), y = clamp(Math.round((+(v && v.y) || 0) * 2) / 2, -10, 10); return { on: v && v.on != null ? !!v.on : !!(x || y), x, y }; };   // a nudge saved before the switch existed stays on
+const nudgeNow = () => CFG.nudge.on ? CFG.nudge : { x: 0, y: 0 };            // what is actually applied when printing
 const cleanList = (v, d) => Array.isArray(v) ? v.map(x => String(x).trim()).filter(Boolean).slice(0, 12) : d.slice();
 const LBL = {}, DEF = {};
 const addLabels = (group, o) => { LBL[group] = Object.assign(LBL[group] || {}, o); Object.assign(DEF, o); };
@@ -724,7 +798,7 @@ async function loadBlob(id) {
 async function restore() {
   try {
     const cfg = await DB.get('meta', 'config');
-    if (cfg) { CFG.labels = cfg.labels || {}; CFG.frames = (cfg.frames || []).map(F => { try { return normFrame(F); } catch (e) { return null; } }).filter(Boolean); CFG.levels = cleanList(cfg.levels, DEF_LEVELS); CFG.packs = (cfg.packs || []).map(normPack).filter(Boolean); CFG.types = cfg.types || null; applyTypes(); cfgVer++; }
+    if (cfg) { CFG.labels = cfg.labels || {}; CFG.frames = (cfg.frames || []).map(F => { try { return normFrame(F); } catch (e) { return null; } }).filter(Boolean); CFG.levels = cleanList(cfg.levels, DEF_LEVELS); CFG.packs = (cfg.packs || []).map(normPack).filter(Boolean); CFG.types = cfg.types || null; applyTypes(); CFG.nudge = normNudge(cfg.nudge); cfgVer++; }
     LAYOUTS = (await DB.get('meta', 'layouts')) || [];
     const m = await DB.get('meta', 'state');
     if (!m) return;
@@ -758,7 +832,7 @@ async function importFile(file) {
     return out;
   } finally { URL.revokeObjectURL(url); }
 }
-const blank = extra => Object.assign({ id: uid(), rot: 0, zoom: 1, px: 0, py: 0, fit: 'fill', copies: 1, filter: 'none', tc: null, tt: null, fr: null }, extra);
+const blank = extra => Object.assign({ id: uid(), rot: 0, zoom: 1, px: 0, py: 0, fit: 'fill', trim: S.set.trimNew !== false, copies: 1, filter: 'none', tc: null, tt: null, fr: null }, extra);
 async function addFiles(files, mode) {
   const list = [...files]; let ok = 0, bad = 0;
   for (let i = 0; i < list.length; i++) {
@@ -2179,7 +2253,7 @@ async function prepareSheets() {     // draw every card once and lay the sheets 
       front.cards.push({ k: idx.get(it.id), r, col });
       if (duplex) { const B2 = backs.get(backFinOf(it)); back.cards.push({ k: B2.k, r, col: m }); if (B2.bleed) back.bleeds.push({ rgb: B2.bleed, r, col: m }); }
     });
-    pages.push(front); if (duplex) pages.push(back);
+    back.isBack = true; pages.push(front); if (duplex) pages.push(back);
   }
   c.width = c.height = 0;
   return { images, pages, duplex };
@@ -2188,8 +2262,9 @@ function sheetsToPDF(P) {
   const { x0, y0, h } = grid();
   const place = (k, r, col) => `q ${n3(CARD_W)} 0 0 ${n3(h)} ${n3(x0 + col * CARD_W)} ${n3(PAGE_H - (y0 + (r + 1) * h))} cm /I${k} Do Q\n`;
   const marks = S.set.marks ? '0 G 0.3 w\n' + markLines().map(([a, b, d, e]) => `${n3(a)} ${n3(PAGE_H - b)} m ${n3(d)} ${n3(PAGE_H - e)} l S\n`).join('') : '';
+  const nx = nudgeNow().x, ny = nudgeNow().y, shift = pg => pg.isBack && (nx || ny);
   return buildPDF(P.pages.map(pg => ({
-    ops: pg.bleeds.map(b => `${b.rgb.join(' ')} rg ${n3(x0 + b.col * CARD_W - BLEED)} ${n3(PAGE_H - (y0 + (b.r + 1) * h) - BLEED)} ${n3(CARD_W + 2 * BLEED)} ${n3(h + 2 * BLEED)} re f\n`).join('') + pg.cards.map(cd => place(cd.k, cd.r, cd.col)).join('') + marks,
+    ops: (shift(pg) ? `q 1 0 0 1 ${n3(nx)} ${n3(-ny)} cm\n` : '') + pg.bleeds.map(b => `${b.rgb.join(' ')} rg ${n3(x0 + b.col * CARD_W - BLEED)} ${n3(PAGE_H - (y0 + (b.r + 1) * h) - BLEED)} ${n3(CARD_W + 2 * BLEED)} ${n3(h + 2 * BLEED)} re f\n`).join('') + pg.cards.map(cd => place(cd.k, cd.r, cd.col)).join('') + marks + (shift(pg) ? 'Q\n' : ''),
     used: pg.cards.map(cd => cd.k) })), P.images);
 }
 const busy = on => { $('#make').disabled = $('#printBtn').disabled = on || !S.items.length; };
@@ -2208,13 +2283,13 @@ async function printNow() {
   if (typeof window.print !== 'function') { toast('This browser can’t print directly. Use PDF instead.'); return; }
   busy(true);
   try {
-    const P = await prepareSheets(), { x0, y0, h } = grid(), root = $('#printRoot'), mm = v => (+(+v).toFixed(3)) + 'mm', loads = []; clearPrint();
+    const P = await prepareSheets(), g0 = grid(), h = g0.h, root = $('#printRoot'), mm = v => (+(+v).toFixed(3)) + 'mm', loads = []; clearPrint();
     const urls = P.images.map(im => { const u = URL.createObjectURL(new Blob([im.bytes], { type: 'image/jpeg' })); printURLs.push(u); return u; });
     for (const pg of P.pages) {
-      const d = el('div', 'ppage');
+      const d = el('div', 'ppage'), nx = pg.isBack ? nudgeNow().x : 0, ny = pg.isBack ? nudgeNow().y : 0, x0 = g0.x0 + nx, y0 = g0.y0 + ny, sh = ([a, b, c2, e]) => [a + nx, b + ny, c2 + nx, e + ny];
       for (const b of pg.bleeds) { const i = el('i'), rgb = b.rgb.map(v => Math.round(v * 255)).join(','); i.style.cssText = `left:${mm(x0 + b.col * CARD_W - BLEED)};top:${mm(y0 + b.r * h - BLEED)};width:0;height:0;border-style:solid;border-color:rgb(${rgb});border-width:${mm(h / 2 + BLEED)} ${mm(CARD_W / 2 + BLEED)}`; d.append(i); }
       for (const cd of pg.cards) { const im = new Image(); im.alt = ''; im.style.cssText = `left:${mm(x0 + cd.col * CARD_W)};top:${mm(y0 + cd.r * h)};width:${mm(CARD_W)};height:${mm(h)}`; loads.push(new Promise(res => { im.onload = im.onerror = res; })); im.src = urls[cd.k]; d.append(im); }
-      if (S.set.marks) for (const [a, b, c2, e] of markLines()) { const i = el('i'); i.style.cssText = a === c2 ? `left:${mm(a)};top:${mm(Math.min(b, e))};width:0;height:${mm(Math.abs(e - b))};border-left:.2mm solid #000` : `left:${mm(Math.min(a, c2))};top:${mm(b)};height:0;width:${mm(Math.abs(c2 - a))};border-top:.2mm solid #000`; d.append(i); }
+      if (S.set.marks) for (const [a, b, c2, e] of markLines().map(sh)) { const i = el('i'); i.style.cssText = a === c2 ? `left:${mm(a)};top:${mm(Math.min(b, e))};width:0;height:${mm(Math.abs(e - b))};border-left:.2mm solid #000` : `left:${mm(Math.min(a, c2))};top:${mm(b)};height:0;width:${mm(Math.abs(c2 - a))};border-top:.2mm solid #000`; d.append(i); }
       root.append(d);
     }
     await Promise.all(loads); $('#toast').classList.remove('show'); busy(false);
@@ -2235,10 +2310,12 @@ function showPDF(blob, nPages, duplex, box) {
   const tip = (b, rest) => { const li = el('li'); li.append(el('b', null, b), document.createTextNode(rest)); tips.append(li); };
   tip('Print at 100%', ' (“Actual size”, not “Fit to page”).');
   if (box) { tip('Use card,', ' around 200 to 300 gsm, single-sided.'); tip('Cut the solid lines,', ' then score and fold the dashed ones with the print on the outside.'); tip('Glue the white tab', ' inside the far side panel. Tuck the bottom in first.'); return openSheet('#done'); }
+  if (duplex && (nudgeNow().x || nudgeNow().y)) tip('Backs nudged', ` ${nudgeText()}. Change it in Setup under Printer alignment.`);
   if (duplex) { tip('Double-sided, flip on long edge.', ' Odd pages are fronts, even pages are backs.'); tip('No duplex?', ' Print single-sided and glue each front to the page after it.'); }
   tip('Cut along the crop marks', ' — cards share edges, so one cut separates two.');
   openSheet('#done');
 }
+for (const id of ['#openTips', '#doneTips', '#suTips']) $(id).onclick = () => { $('#help').scrollTop = 0; swapSheet('#help'); };
 $('#make').onclick = makePDF;
 $('#printBtn').onclick = printNow;
 $('#share').onclick = async () => { try { await navigator.share({ files: [pdfFile], title: 'Card sheets' }); } catch (e) {} };
@@ -2485,7 +2562,7 @@ function importPack(o) {
 /* ───────── setup: levels, packs and the one-file app setup ───────── */
 function suRender() {
   const box = $('#suPacks'); box.textContent = ''; $('#suLevels').value = CFG.levels.join(', ');
-  $('#suSet').value = S.set.series.name || ''; $('#suAuto').checked = !!S.set.series.auto; $('#suFinBack').checked = !!S.set.finBack; suTypes();
+  $('#suSet').value = S.set.series.name || ''; $('#suAuto').checked = !!S.set.series.auto; $('#suFinBack').checked = !!S.set.finBack; ngSync(); suTypes();
   if (!CFG.packs.length) box.append(el('p', 'hint', 'No saved packs yet.'));
   for (const P of CFG.packs) {
     const li = el('div', 'li'), nm = el('div', 'nm', P.title), mk = (t, cls, fn, lab) => { const b = el('button', 'btn ' + cls, t); b.onclick = fn; if (lab) b.setAttribute('aria-label', lab); return b; };
@@ -2502,11 +2579,11 @@ const CONFIG_HELP = [
   'Card Sheets setup file: everything that can be configured, in one place. Edit it in any text or code editor, then load it with Setup > Import setup file.',
   'labels: renamed wording, keyed by id (for example "style.duel": "Showdown"). Remove a line to go back to the original.',
   'levels: Monster evolution level names, lowest first. types: k (id), n (name), e (symbol), c (two colours). packs: saved trumps packs. frames: your own frames (same format as a frame file).',
-  'settings: h is the card height in mm (88 or 84), marks turns crop marks on or off, add is the style new photos get, tt is the trumps pack in use, series is the set name and automatic numbering, finBack gives special-finish cards a matching backing.',
+  'settings: h is the card height in mm (88 or 84), marks turns crop marks on or off, add is the style new photos get, tt is the trumps pack in use, series is the set name and automatic numbering, finBack gives special-finish cards a matching backing, nudge shifts every back by x (right) and y (down) millimetres when on is true, trimNew trims plain edges on new photos.',
 ];
 $('#suExport').onclick = () => saveFile('Card Sheets setup.json', JSON.stringify({ _help: CONFIG_HELP, format: 'card-sheets-config', version: 1, saved: new Date().toISOString(),
   labels: CFG.labels, levels: CFG.levels, types: CFG.types || Object.entries(TYPES).map(([k, T]) => ({ k, n: T.n, e: T.e, c: T.c })), packs: CFG.packs, frames: CFG.frames,
-  settings: { h: S.set.h, marks: S.set.marks, add: S.set.add, tt: S.set.tt, series: S.set.series, finBack: !!S.set.finBack } }, null, 2));
+  settings: { h: S.set.h, marks: S.set.marks, add: S.set.add, tt: S.set.tt, series: S.set.series, finBack: !!S.set.finBack, trimNew: S.set.trimNew !== false, nudge: CFG.nudge } }, null, 2));
 $('#suImport').onclick = () => pickJson('config');
 function importConfig(o) {
   if (!confirm('Load this setup file?\nIt replaces your names, levels, packs and defaults, and adds or updates its frames. Cards and saved layouts are kept.')) return;
@@ -2514,6 +2591,8 @@ function importConfig(o) {
   CFG.levels = cleanList(o.levels, DEF_LEVELS); CFG.packs = (Array.isArray(o.packs) ? o.packs : []).map(normPack).filter(Boolean);
   CFG.types = Array.isArray(o.types) ? o.types : null; applyTypes();
   if (o.settings && 'finBack' in o.settings) S.set.finBack = !!o.settings.finBack;
+  if (o.settings && o.settings.nudge) CFG.nudge = normNudge(o.settings.nudge);
+  if (o.settings && 'trimNew' in o.settings) S.set.trimNew = !!o.settings.trimNew;
   if (o.settings && o.settings.series) S.set.series = { name: String(o.settings.series.name || ''), auto: !!o.settings.series.auto };
   for (const raw of Array.isArray(o.frames) ? o.frames : []) { try { const F = normFrame(raw), i = CFG.frames.findIndex(x => x.id === F.id); if (i >= 0) CFG.frames[i] = F; else CFG.frames.push(F); } catch (e) {} }
   const st = o.settings || {}; if (st.h === 84 || st.h === 88) S.set.h = st.h; if ('marks' in st) S.set.marks = !!st.marks; if (st.add) S.set.add = String(st.add);
@@ -2521,6 +2600,12 @@ function importConfig(o) {
   saveCfg(); save(); done(); toast('Setup loaded');
 }
 
+const nudgeWord = (v, neg, pos) => v ? `${Math.abs(v)} mm ${v < 0 ? neg : pos}` : '';
+const nudgeText = () => [nudgeWord(CFG.nudge.x, 'left', 'right'), nudgeWord(CFG.nudge.y, 'up', 'down')].filter(Boolean).join(', ') || 'not nudged';
+function ngSync() { $('#ngOn').checked = !!CFG.nudge.on; $('#ngBox').hidden = !CFG.nudge.on; $('#suTrim').checked = S.set.trimNew !== false; $('#ngX').textContent = nudgeWord(CFG.nudge.x, 'left', 'right') || 'centred'; $('#ngY').textContent = nudgeWord(CFG.nudge.y, 'up', 'down') || 'level'; }
+$('#ngOn').onchange = e => { CFG.nudge.on = e.target.checked; saveCfg(); ngSync(); };
+$('#suTrim').onchange = e => { S.set.trimNew = e.target.checked; save(); };
+for (const [id, k, d] of [['#ngL', 'x', -.5], ['#ngR', 'x', .5], ['#ngU', 'y', -.5], ['#ngD', 'y', .5]]) $(id).onclick = () => { CFG.nudge = normNudge(Object.assign({}, CFG.nudge, { on: true, [k]: CFG.nudge[k] + d })); saveCfg(); ngSync(); };
 $('#suSet').oninput = e => { S.set.series.name = e.target.value; save(); };
 $('#suAuto').onchange = e => { S.set.series.auto = e.target.checked; save(); };
 $('#suFinBack').onchange = e => { S.set.finBack = e.target.checked; save(); };
