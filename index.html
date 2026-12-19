@@ -142,6 +142,13 @@ select.field{appearance:none;-webkit-appearance:none}
 .bal th{font-size:12px;text-transform:uppercase;color:var(--soft)}
 .bal .hi{font-weight:800;color:#12733a}.bal .lo{color:var(--danger)}
 .bal tfoot td{color:var(--soft);font-size:13px;border-bottom:0;padding:4px 8px}.bal tbody tr{cursor:pointer}
+#view{position:fixed;inset:0;z-index:40;background:#081a17;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:calc(10px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));touch-action:pan-y}
+#vwCanvas{border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.6);background:#fff;max-width:100%}
+#vwClose{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:46px;height:46px;border-radius:23px;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:20px;font-weight:700}
+#vwBar{display:flex;align-items:center;gap:10px;color:#fff;min-height:48px}
+#vwBar button{min-width:48px;height:48px;border-radius:14px;border:0;background:rgba(255,255,255,.16);color:#fff;font-weight:700;font-size:16px;padding:0 14px}
+#vwPos{font-size:14px;opacity:.75;min-width:58px;text-align:center}
 .foot{color:var(--paper);opacity:.6;font-size:13px;text-align:center;margin:22px 0 0}
 .foot span{opacity:.7;margin-left:6px}
 
@@ -247,7 +254,7 @@ details>*:last-child{margin-bottom:12px}
   </section>
 
   <section id="pages" aria-label="Sheets"></section>
-  <p class="foot">Photos stay on this device.<span>v1.10</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.12</span></p>
 </main>
 
 <div class="bar"><div>
@@ -284,6 +291,7 @@ details>*:last-child{margin-bottom:12px}
         <button class="btn small ghost" id="mvNext" aria-label="Move later">▶</button>
         <span class="hint">order</span>
       </div>
+      <button class="btn small ghost" id="edFull">⤢ Full screen</button>
       <p class="hint">Drag the picture to reposition.</p>
     </div>
   </div>
@@ -389,6 +397,10 @@ details>*:last-child{margin-bottom:12px}
         <div class="row"><button class="btn small dark" id="ttSavePack">Save this pack</button></div>
       </details>
     </div>
+    <details id="edPack" style="margin-top:12px">
+      <summary id="edPackSum">Pack settings</summary>
+      <div id="edPackBox"></div>
+    </details>
   </div>
 
   <div class="row end">
@@ -446,6 +458,7 @@ details>*:last-child{margin-bottom:12px}
       <div class="lbl">Picture</div>
       <div class="chips" id="fdShape" style="margin:0"></div>
       <label class="lbl">Picture height<input type="range" id="fdPh" min="20" max="60" step="1"></label>
+      <button class="btn small ghost" id="fdFull">⤢ Full screen</button>
     </div>
   </div>
   <p class="hint" id="fdNote" hidden style="margin-top:10px">This frame is drawn only by its code layers. Change its look under “Edit as code”; the preview follows as you type.</p>
@@ -526,6 +539,7 @@ details>*:last-child{margin-bottom:12px}
       <input class="field" id="bdTitle" data-k="title" placeholder="Title" maxlength="28" autocomplete="off" aria-label="Title">
       <input class="field" id="bdSub" data-k="sub" placeholder="Small line (optional)" maxlength="40" autocomplete="off" aria-label="Small line">
       <input class="field" id="bdMark" data-k="mark" placeholder="Symbol or emoji" maxlength="4" autocomplete="off" aria-label="Symbol">
+      <button class="btn small ghost" id="bdFull">⤢ Full screen</button>
     </div>
   </div>
   <h3>Colours</h3>
@@ -545,6 +559,12 @@ details>*:last-child{margin-bottom:12px}
 
 <input type="file" id="pickCsv" accept=".csv,text/csv,text/plain" class="visually-hidden" tabindex="-1">
 <input type="file" id="pickJson" accept=".json,application/json,text/plain" class="visually-hidden" tabindex="-1">
+<!-- Full-screen preview -->
+<div id="view" hidden role="dialog" aria-modal="true" aria-label="Full screen preview">
+  <button id="vwClose" aria-label="Close full screen">✕</button>
+  <canvas id="vwCanvas" aria-label="Card preview"></canvas>
+  <div id="vwBar"><button id="vwPrev" aria-label="Previous card">◀</button><button id="vwFlip">Show back</button><span id="vwPos"></span><button id="vwNext" aria-label="Next card">▶</button></div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -1663,6 +1683,33 @@ function swapSheet(id) { document.querySelectorAll('.sheet.open').forEach(x => x
 let toastT;
 function toast(msg, sticky) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); if (!sticky) toastT = setTimeout(() => t.classList.remove('show'), 1800); }
 
+/* ───────── full-screen preview: one card as large as the screen allows; step through the set or flip to its back ───────── */
+const vw = { i: 0, back: false, draw: null, backOnly: false };
+function vwDraw() {
+  if ($('#view').hidden) return;
+  const c = $('#vwCanvas'), ch = S.set.h, w = Math.max(120, Math.min(innerWidth - 24, (innerHeight - 150) * CARD_W / ch)), it = S.items[vw.i], solo = !!vw.draw || vw.backOnly;
+  c.style.width = w + 'px'; c.style.aspectRatio = `${CARD_W}/${ch}`; c.width = Math.min(1400, Math.round(w * (window.devicePixelRatio || 1))); c.height = Math.round(c.width * ch / CARD_W);
+  const x = c.getContext('2d');
+  if (vw.draw) vw.draw(x, c.width, c.height);
+  else if (hasBack() && (vw.backOnly || vw.back)) drawBackFin(x, c.width, c.height, vw.backOnly || !it ? 'none' : backFinOf(it));
+  else if (it) drawCard(x, c.width, c.height, it);
+  $('#vwPrev').hidden = $('#vwNext').hidden = solo || S.items.length < 2; $('#vwFlip').hidden = solo || !hasBack();
+  $('#vwFlip').textContent = vw.back ? 'Show front' : 'Show back'; $('#vwPos').textContent = solo ? '' : `${vw.i + 1} / ${S.items.length}`;
+}
+function vwOpen(o) { Object.assign(vw, { i: 0, back: false, draw: null, backOnly: false }, o); $('#view').hidden = false; vwDraw(); }
+function vwClose() {
+  if ($('#view').hidden) return; $('#view').hidden = true; const c = $('#vwCanvas'); c.width = c.height = 0;
+  if (!vw.draw && !vw.backOnly && ed.it && !ed.isBack && S.items[vw.i] && S.items[vw.i] !== ed.it) openEditor(S.items[vw.i], false);   // carry on editing the card you stopped at
+}
+const vwStep = d => { const n = S.items.length; if (n > 1 && !vw.draw && !vw.backOnly) { vw.i = (vw.i + d + n) % n; vw.back = false; vwDraw(); } };
+$('#vwClose').onclick = vwClose; $('#vwPrev').onclick = () => vwStep(-1); $('#vwNext').onclick = () => vwStep(1);
+$('#vwFlip').onclick = () => { vw.back = !vw.back; vwDraw(); };
+{ let sx = null; const v = $('#view');
+  v.addEventListener('touchstart', e => { sx = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  v.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) vwStep(dx < 0 ? 1 : -1); }, { passive: true }); }
+addEventListener('keydown', e => { if ($('#view').hidden) return; if (e.key === 'Escape') vwClose(); else if (e.key === 'ArrowLeft') vwStep(-1); else if (e.key === 'ArrowRight') vwStep(1); });
+addEventListener('resize', vwDraw);
+
 /* ───────── pinned preview: once the big preview scrolls out of sight, a live copy sits in the sheet's header ───────── */
 const pin = {};
 function pinPreview(sheetSel, canvasSel) {
@@ -1705,6 +1752,7 @@ function edSync() {
   $('#tcForm').hidden = !on; $('#ttForm').hidden = style !== 'tt'; $('#frForm').hidden = !FRAMES[style];
   if (FRAMES[style]) { $('#frName').value = it.fr.name || ''; frBuild(); }
   $('#cfForm').hidden = !style.startsWith('c:'); if (style.startsWith('c:')) cfBuild();
+  packBuild(style);
   if (style === 'tt') {
     $('#ttName').value = it.tt.name || ''; $('#ttFact').value = it.tt.fact || ''; $('#ttTitle').value = S.set.tt.title || '';
     document.querySelectorAll('#ttCats input').forEach((f, i) => { f.value = S.set.tt.cats[i] || ''; });
@@ -1733,6 +1781,7 @@ function openEditor(it, isBack) {
 }
 const edit = fn => { if (!ed.it) return; fn(ed.it); save(); edSync(); };
 $('#edDone').onclick = done;
+$('#edFull').onclick = () => { if (ed.it) vwOpen(ed.isBack ? { backOnly: true } : { i: Math.max(0, S.items.indexOf(ed.it)) }); };
 $('#edZoom').oninput = e => { if (ed.it) { ed.it.zoom = +e.target.value; save(); edDraw(); } };
 $('#edRot').onclick = () => edit(it => { it.rot = (it.rot + 1) % 4; it.px = it.py = 0; });
 $('#edFx').onclick = e => { const b = e.target.closest('button'); if (b) edit(it => { it.filter = b.dataset.v; }); };
@@ -1876,7 +1925,47 @@ $('#frFields').addEventListener('input', e => { const k = e.target.dataset.k; if
 $('#frFields').addEventListener('change', e => { if (e.target.type === 'checkbox') frEdit(f => { f[e.target.dataset.k] = e.target.checked; }); });
 $('#frFields').addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b) return;
-  frEdit(f => { const v = b.dataset.v, k = b.dataset.k; f[k] = /^\d+$/.test(v) ? +v : v; const F = FRAMES[f.kind]; if (F.picked) F.picked(f, k); frBuild(); });
+  frEdit(f => { const v = b.dataset.v, k = b.dataset.k; f[k] = /^\d+$/.test(v) ? +v : v; const F = FRAMES[f.kind]; if (F.picked) F.picked(f, k); frBuild(); packBuild(styleOf(ed.it)); });
+});
+
+// pack settings on the card: what every card of this style shares (Trumps has its own block in its form)
+const PACK_KEYS = {
+  tc: () => Object.keys(LBL['Monster cards']), fantasy: () => Object.keys(LBL['Fantasy cards']), duel: () => Object.keys(LBL['Duel cards']),
+  sport: f => { const sp = SPORTS[f.sport] ? f.sport : 'Football'; return ['sport.' + sp, `sport.${sp}.0`, `sport.${sp}.1`, `sport.${sp}.2`, 'sport.rookie']; },
+};
+function packBuild(style) {
+  const wrap = $('#edPack'), box = $('#edPackBox'), it = ed.it, custom = style.startsWith('c:'); box.textContent = '';
+  wrap.hidden = ed.isBack || !(PACK_KEYS[style] || custom); if (wrap.hidden) return;
+  $('#edPackSum').textContent = `Pack settings · same for every ${(styleList().find(x => x[0] === style) || [0, 'card'])[1]} card`;
+  const head = t => box.append(el('div', 'lbl', t)), btn = (t, fn) => { const b = el('button', 'btn small ghost', t); b.onclick = fn; b.style.marginTop = '8px'; box.append(b); return b; };
+  const field = (f, val, ph) => { const i = el('input', 'field'); i.dataset.f = f; i.value = val; i.placeholder = ph; i.autocomplete = 'off'; i.setAttribute('aria-label', ph); box.append(i); };
+  if (custom) btn('Edit this frame’s design and levels', () => { const F = getFrame(it.fr.fid); if (F) { fd.back = it; fdOpen(F); } });
+  if (style === 'tc') { head('Evolution levels'); field('levels', CFG.levels.join(', '), 'Basic, Stage 1, Stage 2'); }
+  if (style === 'tc' || style === 'duel') btn('Edit types: symbols, names and colours', () => { closeSheets(); suRender(); openSheet('#setup'); $('#suTypes').scrollIntoView({ block: 'center' }); });
+  if (style === 'sport') btn('Use this card’s sport, team, colour and season on every Sport card', () => {
+    const f = it.fr; let n = 0; for (const x of S.items) if (x !== it && x.fr && x.fr.kind === 'sport') { Object.assign(x.fr, { sport: f.sport, team: f.team, col: f.col, season: f.season }); n++; }
+    save(); toast(n ? `Applied to ${n} other card${n > 1 ? 's' : ''}` : 'No other Sport cards yet');
+  });
+  if (PACK_KEYS[style]) {
+    head('Wording on the cards');
+    for (const k of PACK_KEYS[style](it.fr || {})) {
+      const row = el('label', 'nrow'), i = el('input', 'field'), def = DEF[k]; i.dataset.k = k; i.placeholder = def; i.value = CFG.labels[k] || ''; i.autocomplete = 'off';
+      row.append(el('span', null, def.length > 30 ? def.slice(0, 28) + '…' : def), i); box.append(row);
+    }
+  }
+  if (style !== 'sport') {
+    head('This set'); field('set', S.set.series.name || '', 'Set name');
+    const sw = el('label', 'switch'), cb = el('input'); cb.type = 'checkbox'; cb.dataset.f = 'auto'; cb.checked = !!S.set.series.auto; sw.append(cb, el('span', null, 'Number cards automatically (001/024)')); box.append(sw);
+  }
+}
+$('#edPackBox').addEventListener('input', e => {
+  const k = e.target.dataset.k, f = e.target.dataset.f, v = e.target.value; if (!ed.it) return;
+  if (k) { if (v.trim()) CFG.labels[k] = v; else delete CFG.labels[k]; saveCfg(); }
+  else if (f === 'levels') { CFG.levels = v.split(',').map(x => x.trim()).filter(Boolean).slice(0, 12); saveCfg(); }
+  else if (f === 'set') { S.set.series.name = v; save(); }
+  else if (f === 'auto') { S.set.series.auto = e.target.checked; save(); }
+  else return;
+  edDraw();
 });
 
 // custom-frame card form: level + one box per detail the frame defines
@@ -2148,7 +2237,7 @@ function fmRender() {
   for (const F of CFG.frames) {
     const li = el('div', 'li'), nm = el('div', 'nm', F.name), e = el('button', 'btn dark', 'Edit'), x = el('button', 'btn ghost', '⤓');
     nm.append(el('small', null, `${F.levels.length ? F.levels.length + ' levels' : 'no levels'} · ${F.fields.length} detail${F.fields.length === 1 ? '' : 's'}`));
-    e.onclick = () => fdOpen(F); x.onclick = () => exportFrame(F); x.setAttribute('aria-label', `Export ${F.name}`); li.append(nm, e, x); box.append(li);
+    e.onclick = () => { fd.back = null; fdOpen(F); }; x.onclick = () => exportFrame(F); x.setAttribute('aria-label', `Export ${F.name}`); li.append(nm, e, x); box.append(li);
   }
 }
 for (const k of Object.keys(STARTERS)) { const b = el('button', null, k); b.dataset.v = k; $('#fmNew').append(b); }
@@ -2166,7 +2255,7 @@ function importFrame(o) {
   else { if (i >= 0) F.id = 'f' + uid(); CFG.frames.push(F); }
   saveCfg(); refreshLabels(); fmRender(); render(); toast(`Frame “${F.name}” imported`); fdOpen(F);
 }
-const fd = { F: null, raf: 0 };
+const fd = { F: null, raf: 0, back: null };
 let demoCv;
 function demoImg() {
   if (demoCv) return demoCv; demoCv = document.createElement('canvas'); demoCv.width = 600; demoCv.height = 800; const x = demoCv.getContext('2d');
@@ -2245,12 +2334,20 @@ let fdCodeT;
 $('#fdCode').oninput = () => { clearTimeout(fdCodeT); fdCodeT = setTimeout(() => fdApplyCode(true), 450); };
 $('#fdApply').onclick = () => fdApplyCode(false);
 $('#fdExport').onclick = () => exportFrame(fd.F);
+$('#fdFull').onclick = () => vwOpen({ draw: (x, W, H) => {
+  const F = fd.F, src = S.items[0]; if (!F) return;
+  drawCustom(x, W, H, { id: src ? src.id : '_demo', rot: src ? src.rot : 0, zoom: 1, px: 0, py: 0, fit: 'fill', fr: { kind: 'custom', fid: F.id, name: 'Card name', level: F.levels.length > 1 ? 1 : 0, from: 'Earlier card', vals: {}, demo: true, num: 7 } }, (src && imgs.get(src.id)) || demoImg());
+} });
 $('#fdDel').onclick = () => {
   const F = fd.F, used = S.items.filter(x => x.fr && x.fr.fid === F.id).length;
   if (!confirm(`Delete the frame “${F.name}”?` + (used ? `\n${used} card${used > 1 ? 's' : ''} on screen will go back to a plain photo.` : ''))) return;
-  CFG.frames = CFG.frames.filter(x => x !== F); fd.F = null; saveCfg(); refreshLabels(); render(); fmRender(); swapSheet('#frames');
+  CFG.frames = CFG.frames.filter(x => x !== F); fd.F = null; fd.back = null; saveCfg(); refreshLabels(); render(); fmRender(); swapSheet('#frames');
 };
-$('#fdDone').onclick = () => { fd.F = null; refreshLabels(); render(); fmRender(); swapSheet('#frames'); };
+$('#fdDone').onclick = () => {
+  const back = fd.back; fd.back = null; fd.F = null; refreshLabels(); render(); fmRender();
+  if (back && S.items.includes(back)) { document.querySelectorAll('.sheet.open').forEach(x => x.classList.remove('open')); openEditor(back, false); }   // came from a card: go back to it
+  else swapSheet('#frames');
+};
 
 /* ───────── trumps packs: saved sets of pack name + categories + colour ───────── */
 const ttOf = P => { const t = Object.assign({}, P, { cats: P.cats.slice() }); delete t.id; return t; };   // a saved pack → the pack in use
@@ -2463,6 +2560,7 @@ for (const [k, v] of [['c1', 'Centre'], ['c2', 'Edge'], ['ink', 'Lines and text'
 for (const [k, v] of Object.entries(BD_PAT)) { const b = el('button', null, v); b.dataset.v = k; $('#bdPat').append(b); }
 $('#bdes').addEventListener('input', e => { const k = e.target.dataset.k; if (k && S.back && S.back.design) { S.back.design[k] = e.target.value; save(); bdDraw(); } });
 $('#bdPat').onclick = e => { const b = e.target.closest('button'); if (b && S.back && S.back.design) { S.back.design.pat = b.dataset.v; save(); document.querySelectorAll('#bdPat button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); bdDraw(); } };
+$('#bdFull').onclick = () => vwOpen({ backOnly: true });
 $('#bdPhoto').onclick = () => { done(); pickOne('back'); };
 $('#bdRemove').onclick = () => { S.back = null; save(); done(); };
 
