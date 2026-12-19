@@ -16,6 +16,7 @@
   --r:16px; --font: ui-rounded,"SF Pro Rounded","Avenir Next","Segoe UI",system-ui,sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{
   font-family:var(--font); color:var(--ink); background-color:var(--mat);
@@ -157,6 +158,7 @@ select.field{appearance:none;-webkit-appearance:none}
 .grab{width:40px;height:5px;border-radius:3px;background:#d2ccba;margin:0 auto 6px}
 .shd{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-8px;background:var(--paper);padding:8px 0;z-index:2}
 .shd b{font-size:20px}
+.shd .mini{height:148px;width:auto;margin-left:auto;border-radius:5px;box-shadow:0 3px 10px rgba(0,0,0,.35);background:#fff;cursor:pointer}
 .edtop{display:flex;gap:14px;align-items:flex-start}
 #edCanvas{width:46%;max-width:230px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.3);touch-action:none;background:#fff;flex:none;cursor:grab}
 .edctl{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0}
@@ -241,7 +243,7 @@ details>*:last-child{margin-bottom:12px}
   </section>
 
   <section id="pages" aria-label="Sheets"></section>
-  <p class="foot">Photos stay on this device.<span>v1.5</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.6</span></p>
 </main>
 
 <div class="bar"><div>
@@ -302,6 +304,8 @@ details>*:last-child{margin-bottom:12px}
   <div class="tcbox frontonly">
     <div class="lbl">Card style</div>
     <div class="seg" id="edStyle" role="group" aria-label="Card style"></div>
+    <div class="lbl" style="margin:10px 0 6px">Special finish</div>
+    <div class="chips" id="edFin" role="group" aria-label="Special finish" style="margin:0"></div>
     <div id="edRarWrap"><div class="lbl" style="margin:10px 0 6px">Rarity</div><div class="chips" id="edRar" role="group" aria-label="Rarity" style="margin:0"></div></div>
     <div id="tcForm" hidden>
       <input class="field" id="tcName" placeholder="Card name" maxlength="22" autocomplete="off" aria-label="Card name">
@@ -422,7 +426,7 @@ details>*:last-child{margin-bottom:12px}
       <label class="lbl">Picture height<input type="range" id="fdPh" min="20" max="60" step="1"></label>
     </div>
   </div>
-  <p class="hint" id="fdNote" hidden style="margin-top:10px">This frame is drawn only by its code layers, so the picture, colour and lettering controls don't apply.</p>
+  <p class="hint" id="fdNote" hidden style="margin-top:10px">This frame is drawn only by its code layers. Change its look under “Edit as code”; the preview follows as you type.</p>
   <h3>Evolution levels</h3>
   <input class="field" id="fdLevels" placeholder="Basic, Stage 1, Stage 2" autocomplete="off" aria-label="Levels, comma separated">
   <p class="hint" style="margin:4px 0 8px">Comma separated, lowest first. Leave empty for no levels.</p>
@@ -448,7 +452,7 @@ details>*:last-child{margin-bottom:12px}
     <summary>Edit as code</summary>
     <p class="hint" id="fdHelp"></p>
     <textarea class="field" id="fdCode" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Frame code"></textarea>
-    <div class="row" style="margin-top:8px"><button class="btn small dark" id="fdApply">Apply code</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn small dark" id="fdApply">Tidy code</button><span class="hint">Changes show in the preview as you type.</span></div>
   </details>
   <p class="err" id="fdErr" role="alert"></p>
   <div class="row end"><button class="btn small ghost" id="fdExport">Export file</button><button class="btn small danger" id="fdDel">Delete frame</button></div>
@@ -811,7 +815,7 @@ function drawCard(c, W, H, it, res, nocache) {      // res: optional lower filte
     else if (it.fr && it.fr.kind === 'custom' && getFrame(it.fr.fid)) drawCustom(c, W, H, it, img);
     else if (it.fr && FRAMES[it.fr.kind]) FRAMES[it.fr.kind].draw(c, W, H, it, img);
     else drawPhoto(c, 0, 0, W, H, it, img);
-    drawOverlays(c, W, H, it);
+    drawOverlays(c, W, H, it); applyFinish(c, W, H, it);
   } catch (e) { console.error(e); c.setTransform(1, 0, 0, 1, 0, 0); drawPhoto(c, 0, 0, W, H, it, img); }
   if (nocache && img.getContext) img.width = img.height = 0;
 }
@@ -1410,6 +1414,51 @@ function drawLayers(c, h, layers, vars, it, img) {
   }
 }
 
+/* ───────── special finishes: recolour or foil the whole finished card ───────── */
+const FIN = {
+  none:    { n: 'None' },
+  gold:    { n: 'All gold',       map: [[0, '#2b1a00'], [.3, '#7a4e08'], [.55, '#cf9a1c'], [.78, '#f7e27c'], [1, '#fffbe0']], sheen: .5, lines: .08 },
+  silver:  { n: 'All silver',     map: [[0, '#0d0f12'], [.3, '#4e565f'], [.58, '#a3acb6'], [.8, '#e3e8ee'], [1, '#ffffff']], sheen: .5, lines: .07 },
+  rose:    { n: 'Rose gold',      map: [[0, '#2a0f10'], [.3, '#7d3e3a'], [.58, '#d08a78'], [.8, '#f6c9b8'], [1, '#fff3ec']], sheen: .45, lines: .07 },
+  black:   { n: 'Black and gold', map: [[0, '#000000'], [.42, '#0f0a02'], [.62, '#5a3d08'], [.82, '#d9a520'], [1, '#fff0a8']], sheen: .22, lines: .05 },
+  rainbow: { n: 'Rainbow foil',   rainbow: .42, sheen: .38, lines: .06 },
+  sparkle: { n: 'Sparkle',        stars: 26, sheen: .2 },
+};
+addLabels('Special finishes', Object.fromEntries(Object.keys(FIN).map(k => ['fin.' + k, FIN[k].n])));
+const finLut = new Map();
+function lutOf(key) {
+  if (finLut.has(key)) return finLut.get(key);
+  const st = FIN[key].map.map(([p2, h]) => [p2, [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))]), lut = new Uint8Array(768);
+  for (let v = 0; v < 256; v++) { const t = v / 255; let i = 0; while (i < st.length - 2 && t > st[i + 1][0]) i++; const [p0, a] = st[i], [p1, b] = st[i + 1], k = clamp((t - p0) / (p1 - p0), 0, 1); for (let ch = 0; ch < 3; ch++) lut[v * 3 + ch] = a[ch] + (b[ch] - a[ch]) * k; }
+  finLut.set(key, lut); return lut;
+}
+function applyFinish(c, W, H, it) {
+  const F = FIN[it.fin]; if (!F || it.fin === 'none') return;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  if (F.map) {                       // every pixel takes its brightness from the card and its colour from the metal
+    const id = c.getImageData(0, 0, W, H), d = id.data, lut = lutOf(it.fin);
+    for (let i = 0; i < d.length; i += 4) { const v = clamp(Math.round((lum(d[i], d[i + 1], d[i + 2]) - 128) * 1.15 + 128), 0, 255) * 3; d[i] = lut[v]; d[i + 1] = lut[v + 1]; d[i + 2] = lut[v + 2]; }
+    c.putImageData(id, 0, 0);
+  }
+  if (F.rainbow) {
+    c.globalCompositeOperation = 'overlay'; c.globalAlpha = F.rainbow; const g = c.createLinearGradient(0, 0, W, H);
+    ['#ff3b6b', '#ffb02e', '#f7f052', '#3ddc84', '#35c3ff', '#8f6bff', '#ff5fd2', '#ff3b6b', '#ffb02e', '#3ddc84', '#35c3ff'].forEach((k, i, a) => g.addColorStop(i / (a.length - 1), k));
+    c.fillStyle = g; c.fillRect(0, 0, W, H); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  }
+  if (F.lines) { c.globalAlpha = F.lines; c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, W / 420); for (let x = -H; x < W; x += W / 56) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + H, H); c.stroke(); } c.globalAlpha = 1; }
+  if (F.sheen) {
+    c.globalCompositeOperation = 'screen'; const g = c.createLinearGradient(0, 0, W, H);
+    [[0, 0], [.16, 0], [.26, F.sheen], [.36, 0], [.58, 0], [.69, F.sheen * .8], [.8, 0], [1, 0]].forEach(([p2, v]) => g.addColorStop(p2, `rgba(255,255,255,${v})`));
+    c.fillStyle = g; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
+  }
+  if (F.stars) {                     // same glints every time for the same card
+    let seed = 7; for (const ch of String(it.id)) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0; const rnd2 = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+    c.fillStyle = '#fff'; c.shadowColor = 'rgba(255,255,255,.9)'; c.shadowBlur = W / 60;
+    for (let i = 0; i < F.stars; i++) { const x = rnd2() * W, y = rnd2() * H, r = W * (.012 + rnd2() * .03), q = r * .16; c.globalAlpha = .55 + rnd2() * .45; c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x + q, y - q, x + r, y); c.quadraticCurveTo(x + q, y + q, x, y + r); c.quadraticCurveTo(x - q, y + q, x - r, y); c.quadraticCurveTo(x - q, y - q, x, y - r); c.fill(); }
+  }
+  c.restore();
+}
+
 /* ───────── stickers, speech bubbles and text laid over a card ───────── */
 const STICKERS = ['😀', '😎', '😍', '🤪', '😴', '🥳', '👑', '⭐', '🔥', '💥', '❤️', '🎉', '🦖', '🚀', '⚽', '🏆'];
 function drawOverlays(c, W, H, it) {
@@ -1532,6 +1581,7 @@ function refreshLabels() {          // (re)build every piece of UI text that can
   $('#appTitle').textContent = document.title = tr('app.title'); $('#appSub').textContent = tr('app.sub');
   document.querySelectorAll('#tcTier button').forEach(b => { b.textContent = tr('tier.' + b.dataset.v); });
   const tb = $('#tcTypes'); tb.textContent = ''; for (const [k, T] of Object.entries(TYPES)) { const b = el('button'); b.dataset.v = k; b.append(el('i', null, T.e), el('span', null, typeName(k))); tb.append(b); }
+  const fb = $('#edFin'); fb.textContent = ''; for (const k of Object.keys(FIN)) { const b = el('button', null, tr('fin.' + k)); b.dataset.v = k; fb.append(b); }
   const rb = $('#edRar'); rb.textContent = ''; RAR.forEach((m, i) => { const b = el('button', null, `${m} ${tr('rar.' + i)}`); b.dataset.i = i; rb.append(b); });
   const fx = $('#edFx'); fx.textContent = ''; for (const k of Object.keys(FX)) { const b = el('button', null, tr('fx.' + k)); b.dataset.v = k; fx.append(b); }
 }
@@ -1557,11 +1607,26 @@ function swapSheet(id) { document.querySelectorAll('.sheet.open').forEach(x => x
 let toastT;
 function toast(msg, sticky) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); if (!sticky) toastT = setTimeout(() => t.classList.remove('show'), 1800); }
 
+/* ───────── pinned preview: once the big preview scrolls out of sight, a live copy sits in the sheet's header ───────── */
+const pin = {};
+function pinPreview(sheetSel, canvasSel) {
+  const sheet = $(sheetSel), main = $(canvasSel), head = sheet.querySelector('.shd'), mini = el('canvas', 'mini'); mini.hidden = true; mini.setAttribute('aria-label', 'Live preview. Tap to go back to the top.');
+  head.insertBefore(mini, head.lastElementChild); mini.onclick = () => sheet.scrollTo({ top: 0, behavior: 'smooth' });
+  const sync = () => {
+    if (mini.hidden || !main.width) return; const w = 240, h = Math.round(w * main.height / main.width);
+    if (mini.width !== w || mini.height !== h) { mini.width = w; mini.height = h; } const x = mini.getContext('2d'); x.clearRect(0, 0, w, h); x.drawImage(main, 0, 0, w, h);
+  };
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => {       // two thresholds so the header resizing can't make it flicker
+    const r = es[es.length - 1].intersectionRatio; if (r <= .15) mini.hidden = false; else if (r >= .9) mini.hidden = true; sync();
+  }, { root: sheet, rootMargin: '-64px 0px 0px 0px', threshold: [0, .15, .9, 1] }).observe(main);
+  return sync;
+}
+
 /* ───────── editor ───────── */
 const ed = { it: null, isBack: false, raf: 0 };
 function edDraw() {
   cancelAnimationFrame(ed.raf);
-  ed.raf = requestAnimationFrame(() => { if (!ed.it) return; const c = $('#edCanvas'); c.width = c.width; drawCard(c.getContext('2d'), c.width, c.height, ed.it, 760); });
+  ed.raf = requestAnimationFrame(() => { if (!ed.it) return; const c = $('#edCanvas'); c.width = c.width; drawCard(c.getContext('2d'), c.width, c.height, ed.it, 760); if (pin.ed) pin.ed(); });
 }
 function edSync() {
   const it = ed.it; if (!it) return;
@@ -1569,6 +1634,7 @@ function edSync() {
   document.querySelectorAll('#edFit button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === it.fit)));
   adjSync(); ovList();
   const style = styleOf(it), on = style === 'tc';
+  document.querySelectorAll('#edFin button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (FIN[it.fin] ? it.fin : 'none'))));
   $('#edRarWrap').hidden = ed.isBack || style === 'photo' || style === 'tt' || style === 'sport';
   document.querySelectorAll('#edRar button').forEach(b => b.setAttribute('aria-pressed', String(it.rar != null && +b.dataset.i === (it.rar | 0))));
   document.querySelectorAll('#edFx button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (it.filter || 'none'))));
@@ -1624,6 +1690,7 @@ $('#edAdjReset').onclick = () => edit(it => { it.adj = null; it.tilt = 0; it.fli
 $('#bgOn').onchange = e => edit(it => { it.bg = Object.assign({ tol: 30, col: '#3aa0ff' }, it.bg, { on: e.target.checked }); });
 $('#bgCol').oninput = e => { if (ed.it && ed.it.bg) { ed.it.bg.col = e.target.value; save(); edDraw(); } };
 $('#bgTol').oninput = e => { if (ed.it && ed.it.bg) { ed.it.bg.tol = +e.target.value; save(); edDraw(); } };
+$('#edFin').onclick = e => { const b = e.target.closest('button'); if (b) edit(it => { it.fin = b.dataset.v; }); };
 $('#edRar').onclick = e => { const b = e.target.closest('button'); if (b) edit(it => { it.rar = it.rar != null && (it.rar | 0) === +b.dataset.i ? null : +b.dataset.i; }); };
 // stickers, speech bubbles, text
 for (const m of STICKERS) { const b = el('button', null, m); b.dataset.s = m; b.setAttribute('aria-label', `Add ${m}`); $('#ovEmo').append(b); }
@@ -2022,6 +2089,7 @@ function fdDraw() {
     const it = { id: src ? src.id : '_demo', rot: src ? src.rot : 0, zoom: 1, px: 0, py: 0, fit: 'fill', fr: { kind: 'custom', fid: F.id, name: 'Card name', level: F.levels.length > 1 ? 1 : 0, from: 'Earlier card', vals: {}, demo: true, num: 7 } };
     try { drawCustom(c.getContext('2d'), c.width, c.height, it, (src && imgs.get(src.id)) || demoImg()); $('#fdErr').textContent = ''; }
     catch (e) { $('#fdErr').textContent = 'This frame cannot be drawn: ' + e.message; }
+    if (pin.fd) pin.fd();
   });
 }
 const fdCode = () => { $('#fdCode').value = JSON.stringify(fd.F, null, 2); };
@@ -2034,8 +2102,9 @@ function fdRows() {
     up.dataset.up = i; up.setAttribute('aria-label', 'Move up'); del.dataset.del = i; del.setAttribute('aria-label', 'Remove'); row.append(lab, sel, up, del); box.append(row);
   });
 }
-function fdSync() {
+function fdSync(keepCode) {
   const F = fd.F, auto = F.layout !== 'none';
+  [$('#fdShape').previousElementSibling, $('#fdShape'), $('#fdPh').parentElement, $('#fdCols').previousElementSibling, $('#fdCols'), $('#fdFont').previousElementSibling, $('#fdFont'), $('#fdBack').closest('details')].forEach(n => { n.hidden = !auto; });
   $('#fdName').value = F.name; $('#fdLevels').value = F.levels.join(', '); $('#fdFrom').value = F.fromLabel || ''; $('#fdPh').value = F.photo.height; $('#fdNote').hidden = auto;
   document.querySelectorAll('#fdShape button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === F.photo.shape)));
   document.querySelectorAll('#fdFont button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (F.font || 'sans'))));
@@ -2045,7 +2114,7 @@ function fdSync() {
   document.querySelectorAll('#fdHead button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (F.header || 'plain'))));
   $('#fdBorder').value = +F.border >= 0 ? +F.border : 30; $('#fdRadius').value = +F.radius >= 0 ? +F.radius : 24; $('#fdScale').value = Math.round((+F.scale || 1) * 100);
   document.querySelectorAll('#fdCols input').forEach(i => { if (/^#[0-9a-f]{6}$/i.test(cols[i.dataset.k] || '')) i.value = cols[i.dataset.k]; });
-  fdRows(); fdCode(); fdDraw();
+  fdRows(); if (!keepCode) fdCode(); fdDraw();
 }
 function fdOpen(F) { fd.F = F; $('#fdErr').textContent = ''; fdSync(); $('#fdes').scrollTop = 0; swapSheet('#fdes'); }
 const fdEdit = fn => { if (!fd.F) return; fn(fd.F); saveCfg(); fdCode(); fdDraw(); };
@@ -2075,12 +2144,15 @@ $('#fdFields').addEventListener('click', e => {
   fdEdit(F => { if (b.dataset.del != null) F.fields.splice(+b.dataset.del, 1); else if (+b.dataset.up > 0) { const i = +b.dataset.up; [F.fields[i - 1], F.fields[i]] = [F.fields[i], F.fields[i - 1]]; } }); fdRows();
 });
 $('#fdAdd').onclick = () => { fdEdit(F => { F.fields.push({ key: 'k' + uid(), label: 'New detail', slot: 'body' }); }); fdRows(); };
-$('#fdApply').onclick = () => {
+function fdApplyCode(live) {          // live: called while typing, so leave the text box alone
   try {
     const N = normFrame(JSON.parse($('#fdCode').value)), i = CFG.frames.indexOf(fd.F); N.id = fd.F.id;
-    if (i >= 0) CFG.frames[i] = N; fd.F = N; saveCfg(); fdSync(); toast('Code applied');
+    if (i >= 0) CFG.frames[i] = N; fd.F = N; saveCfg(); $('#fdErr').textContent = ''; fdSync(live); if (!live) toast('Code tidied');
   } catch (e) { $('#fdErr').textContent = 'Code problem: ' + e.message; }
-};
+}
+let fdCodeT;
+$('#fdCode').oninput = () => { clearTimeout(fdCodeT); fdCodeT = setTimeout(() => fdApplyCode(true), 450); };
+$('#fdApply').onclick = () => fdApplyCode(false);
 $('#fdExport').onclick = () => exportFrame(fd.F);
 $('#fdDel').onclick = () => {
   const F = fd.F, used = S.items.filter(x => x.fr && x.fr.fid === F.id).length;
@@ -2178,7 +2250,7 @@ $('#suTypeAdd').onclick = () => { TYPES['t' + uid()] = { n: 'New type', e: '✨'
 
 /* ───────── card data as a spreadsheet (CSV) ───────── */
 function rowOf(it, i) {
-  const o = cardObj(it), st = styleOf(it), r = { card: i + 1, style: (styleList().find(x => x[0] === st) || [0, st])[1], name: cardName(it), level: '', from: '', rarity: it.rar == null ? '' : it.rar + 1, copies: it.copies || 1, filter: it.filter || 'none' };
+  const o = cardObj(it), st = styleOf(it), r = { card: i + 1, style: (styleList().find(x => x[0] === st) || [0, st])[1], name: cardName(it), level: '', from: '', rarity: it.rar == null ? '' : it.rar + 1, copies: it.copies || 1, filter: it.filter || 'none', finish: FIN[it.fin] ? it.fin : 'none' };
   if (!o) return r;
   if (it.tc) {
     r.level = CFG.levels[o.level | 0] || ''; r.from = evoFrom(o); for (const k of ['tier', 'type', 'gold', 'hp', 'species']) r[k] = o[k] ?? '';
@@ -2193,7 +2265,7 @@ function rowOf(it, i) {
 function applyRow(it, row) {
   const g = k => { const v = row[String(k).toLowerCase()]; return v == null ? '' : String(v).trim(); }, yes = v => /^(true|yes|y|1)$/i.test(v);
   if (g('style')) { const w = styleList().find(([k, l]) => l.toLowerCase() === g('style').toLowerCase() || k === g('style')); if (w) setStyle(it, w[0]); }
-  if (g('rarity')) it.rar = clamp((parseInt(g('rarity'), 10) || 1) - 1, 0, 3); if (g('copies')) it.copies = clamp(parseInt(g('copies'), 10) || 1, 1, 99); if (g('filter') in FX) it.filter = g('filter');
+  if (g('rarity')) it.rar = clamp((parseInt(g('rarity'), 10) || 1) - 1, 0, 3); if (g('copies')) it.copies = clamp(parseInt(g('copies'), 10) || 1, 1, 99); if (g('filter') in FX) it.filter = g('filter'); if (g('finish') in FIN) it.fin = g('finish');
   const o = cardObj(it); if (!o) return;
   if (g('name')) o.name = g('name');
   const lv = L => { const v = g('level'); if (!v || !L.length) return; const i = L.findIndex(x => x.toLowerCase() === v.toLowerCase()); o.level = i >= 0 ? i : clamp((parseInt(v, 10) || 1) - 1, 0, L.length - 1); };
@@ -2281,7 +2353,7 @@ $('#suBal').onclick = () => {
 };
 
 /* ───────── backing designer ───────── */
-function bdDraw() { const c = $('#bdCanvas'); c.width = CARD_W * 8; c.height = S.set.h * 8; c.style.aspectRatio = `${CARD_W}/${S.set.h}`; if (S.back && S.back.design) drawBackDesign(c.getContext('2d'), c.width, c.height, S.back.design); }
+function bdDraw() { const c = $('#bdCanvas'); c.width = CARD_W * 8; c.height = S.set.h * 8; c.style.aspectRatio = `${CARD_W}/${S.set.h}`; if (S.back && S.back.design) drawBackDesign(c.getContext('2d'), c.width, c.height, S.back.design); if (pin.bd) pin.bd(); }
 function bdOpen() {
   if (!(S.back && S.back.design)) {
     if (hasBack() && !confirm('Replace the photo backing with a designed one?')) return;
@@ -2314,6 +2386,7 @@ $('#nmList').addEventListener('input', e => { const k = e.target.dataset.k; if (
 $('#nmReset').onclick = () => { if (!confirm('Put every name back to the original?')) return; CFG.labels = {}; saveCfg(); document.querySelectorAll('#nmList input').forEach(i => { i.value = ''; }); toast('Names reset'); };
 
 /* ───────── boot ───────── */
+pin.ed = pinPreview('#edit', '#edCanvas'); pin.fd = pinPreview('#fdes', '#fdCanvas'); pin.bd = pinPreview('#bdes', '#bdCanvas');
 refreshLabels(); render();
 restore().then(() => { refreshLabels(); render(); });
 </script>
