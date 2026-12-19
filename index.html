@@ -243,7 +243,7 @@ details>*:last-child{margin-bottom:12px}
   </section>
 
   <section id="pages" aria-label="Sheets"></section>
-  <p class="foot">Photos stay on this device.<span>v1.6</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.8</span></p>
 </main>
 
 <div class="bar"><div>
@@ -306,6 +306,11 @@ details>*:last-child{margin-bottom:12px}
     <div class="seg" id="edStyle" role="group" aria-label="Card style"></div>
     <div class="lbl" style="margin:10px 0 6px">Special finish</div>
     <div class="chips" id="edFin" role="group" aria-label="Special finish" style="margin:0"></div>
+    <div id="edFinBackWrap" style="display:flex;gap:10px;align-items:center;margin-top:10px">
+      <canvas id="edBackPrev" aria-label="Backing preview" style="width:46px;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.35);flex:none;background:#fff"></canvas>
+      <div style="flex:1;min-width:0"><div class="lbl" style="margin-bottom:4px">Backing for this card</div>
+        <div class="seg" id="edFinBack" role="group" aria-label="Backing for this card"><button data-v=""></button><button data-v="1">Match finish</button><button data-v="0">Normal</button></div></div>
+    </div>
     <div id="edRarWrap"><div class="lbl" style="margin:10px 0 6px">Rarity</div><div class="chips" id="edRar" role="group" aria-label="Rarity" style="margin:0"></div></div>
     <div id="tcForm" hidden>
       <input class="field" id="tcName" placeholder="Card name" maxlength="22" autocomplete="off" aria-label="Card name">
@@ -362,6 +367,16 @@ details>*:last-child{margin-bottom:12px}
         <div id="ttCats"></div>
         <div class="lbl">Colour</div>
         <div class="sw" id="ttCols" role="group" aria-label="Pack colour"></div>
+        <div class="lbl">Your own colours</div>
+        <div class="row" style="flex-wrap:nowrap"><input type="color" id="ttC1" class="swatch" aria-label="Own colour 1"><input type="color" id="ttC2" class="swatch" aria-label="Own colour 2"><button class="btn small ghost" id="ttCClear" style="flex:none">Use swatch</button></div>
+        <div class="lbl">Top score</div>
+        <div class="row" style="flex-wrap:nowrap"><div class="chips" id="ttMax" style="margin:0;flex:1"></div><input class="field" id="ttMaxIn" inputmode="numeric" style="width:92px;flex:none" aria-label="Top score"></div>
+        <label class="switch"><input type="checkbox" id="ttBars"><span>Score bars</span></label>
+        <label class="switch"><input type="checkbox" id="ttBest"><span>Star the best score</span></label>
+        <div class="lbl">Picture size</div>
+        <div class="chips" id="ttPic"></div>
+        <div class="lbl">Lettering</div>
+        <div class="chips" id="ttFont"></div>
         <div class="lbl">Saved packs</div>
         <div class="chips" id="ttPacks"></div>
         <div class="row"><button class="btn small dark" id="ttSavePack">Save this pack</button></div>
@@ -480,6 +495,7 @@ details>*:last-child{margin-bottom:12px}
   <h3>This set</h3>
   <input class="field" id="suSet" placeholder="Set name, e.g. Swift Family Series 1" maxlength="34" autocomplete="off" aria-label="Set name">
   <label class="switch"><input type="checkbox" id="suAuto"><span>Number cards automatically (001/024)</span></label>
+  <label class="switch"><input type="checkbox" id="suFinBack"><span>Special-finish cards get a matching backing</span></label>
   <p class="hint">The set name and number print on Monster, Fantasy, Duel and your own frames. Saved with each layout.</p>
   <h3>Types</h3>
   <p class="hint" style="margin-bottom:6px">Symbol, name and two colours. Used by Monster and Duel cards.</p>
@@ -1038,12 +1054,17 @@ function drawTC(c, W, H, it, img) {
 }
 
 /* ───────── trumps card (stat-comparison game; categories shared by the whole pack) ───────── */
-const rollVals = () => Array.from({ length: 6 }, () => 10 + Math.floor(Math.random() * 91));
+const ttMax = () => (+S.set.tt.max > 0 ? +S.set.tt.max : 100);
+const rollVals = () => Array.from({ length: 6 }, () => Math.max(1, Math.round((10 + Math.random() * 90) / 100 * ttMax())));
 function newTT(name) { return { name: name || '', vals: rollVals(), fact: '' }; }
 function drawTT(c, W, H, it, img) {
-  const t = it.tt, P = S.set.tt, col = TT_COLS[P.col] || TT_COLS[0], u = W / 744, h = H / u;
+  const t = it.tt, P = S.set.tt, col = P.c1 && P.c2 ? [P.c1, P.c2] : (TT_COLS[P.col] || TT_COLS[0]), u = W / 744, h = H / u, fam = famOf(P.font), max = ttMax();
+  const pic = ({ s: .30, m: .40, l: .50 })[P.pic] || .40, bars = P.bars !== false;
   const cats = P.cats.map((s, i) => [String(s || '').trim(), i]).filter(x => x[0]);
   const pack = S.items.filter(x => x.tt), no = pack.indexOf(it) + 1 || 1, name = (t.name || '').trim() || 'Name me';
+  const num = i => { const v = parseFloat(t.vals[i]); return Number.isFinite(v) ? v : 0; };
+  const top = P.best && cats.length > 1 ? Math.max(...cats.map(x => num(x[1]))) : null;       // the score that earns the star
+  const fit = (text, wgt, size, min, maxW) => { do { c.font = `${wgt} ${size}px ${fam}`; if (c.measureText(text).width <= maxW) break; size -= 2; } while (size > min); };
   c.save(); c.scale(u, u); c.textBaseline = 'alphabetic'; c.textAlign = 'left';
   let g = c.createLinearGradient(0, 0, 744, h); g.addColorStop(0, col[0]); g.addColorStop(1, col[1]); c.fillStyle = g; c.fillRect(0, 0, 744, h);
   const B = 28, ix = B, iy = B, iw = 744 - 2 * B, ih = h - 2 * B, L = ix + 20, R = ix + iw - 20, aw = iw - 40;
@@ -1052,27 +1073,29 @@ function drawTT(c, W, H, it, img) {
   c.restore();
   // name + card number
   c.beginPath(); c.arc(R - 26, iy + 43, 27, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill();
-  c.fillStyle = col[1]; c.textAlign = 'center'; c.font = `800 ${no > 99 ? 20 : 26}px ${TF}`; c.fillText(String(no), R - 26, iy + 52);
-  c.textAlign = 'left'; c.fillStyle = '#fff'; fitText(c, name, '800', 42, 20, R - 66 - L); c.fillText(name, L, iy + 58);
+  c.fillStyle = col[1]; c.textAlign = 'center'; c.font = `800 ${no > 99 ? 20 : 26}px ${fam}`; c.fillText(String(no), R - 26, iy + 52);
+  c.textAlign = 'left'; c.fillStyle = '#fff'; fit(name, '800', 42, 20, R - 66 - L); c.fillText(name, L, iy + 58);
   // photo
-  const ay = iy + 100, ah = Math.round(h * .40);
+  const ay = iy + 100, ah = Math.round(h * pic);
   drawPhoto(c, L, ay, aw, ah, it, img); c.strokeStyle = col[1]; c.lineWidth = 4; c.strokeRect(L, ay, aw, ah);
   // stat rows
-  const fact = (t.fact || '').trim(), sTop = ay + ah + 14, sBot = h - B - (fact ? 98 : 42), n = cats.length || 1, rowH = Math.min(70, (sBot - sTop) / n);
+  const fact = (t.fact || '').trim(), sTop = ay + ah + 14, sBot = h - B - (fact ? 98 : 42), n = cats.length || 1, rowH = Math.min(P.pic === 's' ? 86 : 70, (sBot - sTop) / n);
   c.textBaseline = 'middle';
   cats.forEach(([label, i], k) => {
-    const y = sTop + k * rowH, v = clamp(parseInt(t.vals[i], 10) || 0, 0, 9999), mid = y + rowH / 2 + 1;
+    const y = sTop + k * rowH, v = num(i), mid = y + rowH / 2 + 1, shown = (String(t.vals[i] ?? '').trim() || '0').slice(0, 7), star = top != null && v === top && v > 0;
     c.save(); rr(c, L, y + 3, aw, rowH - 6, 10); c.clip();
     c.fillStyle = k % 2 ? '#f1ede0' : '#e7e2d2'; c.fillRect(L, y, aw, rowH);
-    c.globalAlpha = .38; c.fillStyle = col[0]; c.fillRect(L, y, aw * Math.min(1, v / 100), rowH); c.restore();
-    c.fillStyle = '#1a1a1a'; c.textAlign = 'right'; c.font = `800 ${Math.min(34, rowH * .56)}px ${TF}`; c.fillText(String(v), R - 16, mid);
-    const vw = c.measureText(String(v)).width; c.textAlign = 'left';
-    fitText(c, label, '700', Math.min(28, rowH * .46), 14, aw - vw - 52); c.fillText(label, L + 16, mid);
+    if (bars) { c.globalAlpha = .38; c.fillStyle = col[0]; c.fillRect(L, y, aw * clamp(v / max, 0, 1), rowH); }
+    c.restore();
+    c.fillStyle = '#1a1a1a'; c.textAlign = 'right'; c.font = `800 ${Math.min(34, rowH * .56)}px ${fam}`; c.fillText(shown, R - 16, mid);
+    let vw = c.measureText(shown).width;
+    if (star) { c.fillStyle = col[1]; c.font = `800 ${Math.min(30, rowH * .5)}px ${TF}`; c.fillText('★', R - 24 - vw, mid); vw += c.measureText('★').width + 8; }
+    c.fillStyle = '#1a1a1a'; c.textAlign = 'left'; fit(label, '700', Math.round(Math.min(28, rowH * .46)), 14, aw - vw - 52); c.fillText(label, L + 16, mid);
   });
   c.textBaseline = 'alphabetic';
-  if (fact) { c.fillStyle = '#4a4a4a'; c.font = `italic 500 19px ${TF}`; wrapText(c, fact, L, h - B - 70, aw, 23, 2); }
+  if (fact) { c.fillStyle = '#4a4a4a'; c.font = `italic 500 19px ${fam}`; wrapText(c, fact, L, h - B - 70, aw, 23, 2); }
   // pack line
-  c.fillStyle = col[1]; c.font = `800 15px ${TF}`; c.fillText((P.title || '').toUpperCase(), L, h - B - 13);
+  c.fillStyle = col[1]; c.font = `800 15px ${fam}`; c.fillText((P.title || '').toUpperCase(), L, h - B - 13);
   c.textAlign = 'right'; c.fillText(`${no} / ${pack.length || 1}`, R, h - B - 13);
   c.restore();
 }
@@ -1459,6 +1482,15 @@ function applyFinish(c, W, H, it) {
   c.restore();
 }
 
+// the backing can take the same finish as its card: overall default in S.set.finBack, per-card override in it.finBack
+const backFinOf = it => FIN[it.fin] && it.fin !== 'none' && (it.finBack == null ? !!S.set.finBack : !!it.finBack) ? it.fin : 'none';
+function drawBackFin(c, W, H, fin, res, nocache) { drawCard(c, W, H, S.back, res, nocache); if (fin !== 'none') applyFinish(c, W, H, { fin, id: S.back.id || 'back' }); }
+function finColour(fin, rgb) {      // what a plain border colour becomes under a finish (for the back's bleed)
+  if (!rgb || !FIN[fin] || !FIN[fin].map) return rgb;
+  const lut = lutOf(fin), v = clamp(Math.round((lum(rgb[0] * 255, rgb[1] * 255, rgb[2] * 255) - 128) * 1.15 + 128), 0, 255) * 3;
+  return [lut[v], lut[v + 1], lut[v + 2]].map(x => (x / 255).toFixed(3));
+}
+
 /* ───────── stickers, speech bubbles and text laid over a card ───────── */
 const STICKERS = ['😀', '😎', '😍', '🤪', '😴', '🥳', '👑', '⭐', '🔥', '💥', '❤️', '🎉', '🦖', '🚀', '⚽', '🏆'];
 function drawOverlays(c, W, H, it) {
@@ -1635,6 +1667,13 @@ function edSync() {
   adjSync(); ovList();
   const style = styleOf(it), on = style === 'tc';
   document.querySelectorAll('#edFin button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (FIN[it.fin] ? it.fin : 'none'))));
+  const special = !ed.isBack && FIN[it.fin] && it.fin !== 'none'; $('#edFinBackWrap').hidden = !special;
+  if (special) {
+    const cur = it.finBack == null ? '' : it.finBack ? '1' : '0';
+    document.querySelectorAll('#edFinBack button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.v === cur)); if (!b.dataset.v) b.textContent = S.set.finBack ? 'Default: match' : 'Default: normal'; });
+    const bc = $('#edBackPrev'); bc.hidden = !hasBack();
+    if (hasBack()) { bc.width = CARD_W * 3; bc.height = S.set.h * 3; bc.style.aspectRatio = `${CARD_W}/${S.set.h}`; drawBackFin(bc.getContext('2d'), bc.width, bc.height, backFinOf(it), 380, true); }
+  }
   $('#edRarWrap').hidden = ed.isBack || style === 'photo' || style === 'tt' || style === 'sport';
   document.querySelectorAll('#edRar button').forEach(b => b.setAttribute('aria-pressed', String(it.rar != null && +b.dataset.i === (it.rar | 0))));
   document.querySelectorAll('#edFx button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (it.filter || 'none'))));
@@ -1645,8 +1684,8 @@ function edSync() {
   if (style === 'tt') {
     $('#ttName').value = it.tt.name || ''; $('#ttFact').value = it.tt.fact || ''; $('#ttTitle').value = S.set.tt.title || '';
     document.querySelectorAll('#ttCats input').forEach((f, i) => { f.value = S.set.tt.cats[i] || ''; });
-    document.querySelectorAll('#ttCols button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === S.set.tt.col)));
-    ttRows(); packChips();
+    document.querySelectorAll('#ttCols button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === S.set.tt.col && !(S.set.tt.c1 && S.set.tt.c2))));
+    ttRows(); packChips(); ttOptSync();
   }
   if (on) {
     const lv = $('#tcLevel'); lv.textContent = ''; $('#tcLvWrap').hidden = !CFG.levels.length;
@@ -1690,6 +1729,7 @@ $('#edAdjReset').onclick = () => edit(it => { it.adj = null; it.tilt = 0; it.fli
 $('#bgOn').onchange = e => edit(it => { it.bg = Object.assign({ tol: 30, col: '#3aa0ff' }, it.bg, { on: e.target.checked }); });
 $('#bgCol').oninput = e => { if (ed.it && ed.it.bg) { ed.it.bg.col = e.target.value; save(); edDraw(); } };
 $('#bgTol').oninput = e => { if (ed.it && ed.it.bg) { ed.it.bg.tol = +e.target.value; save(); edDraw(); } };
+$('#edFinBack').onclick = e => { const b = e.target.closest('button'); if (b) edit(it => { it.finBack = b.dataset.v === '' ? null : b.dataset.v === '1'; }); };
 $('#edFin').onclick = e => { const b = e.target.closest('button'); if (b) edit(it => { it.fin = b.dataset.v; }); };
 $('#edRar').onclick = e => { const b = e.target.closest('button'); if (b) edit(it => { it.rar = it.rar != null && (it.rar | 0) === +b.dataset.i ? null : +b.dataset.i; }); };
 // stickers, speech bubbles, text
@@ -1858,9 +1898,31 @@ function ttRows() {                 // one value box per pack category
   const pack = fn => { fn(S.set.tt); save(); edDraw(); };
   cats.addEventListener('input', e => pack(P => { P.cats[+e.target.dataset.i] = e.target.value; ttRows(); }));
   pre.onclick = e => { const b = e.target.closest('button'); if (b) pack(P => { P.cats = pad6(TT_PRESETS[b.dataset.v]); edSync(); }); };
-  cols.onclick = e => { const b = e.target.closest('button'); if (b) pack(P => { P.col = +b.dataset.i; edSync(); }); };
+  cols.onclick = e => { const b = e.target.closest('button'); if (b) pack(P => { P.col = +b.dataset.i; P.c1 = P.c2 = null; edSync(); }); };
   $('#ttTitle').oninput = e => pack(P => { P.title = e.target.value; });
 }
+// more pack options: own colours, top score, bars, best-score star, picture size, lettering
+for (const v of [5, 10, 100, 1000]) { const b = el('button', null, String(v)); b.dataset.v = v; $('#ttMax').append(b); }
+for (const [k, v] of [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]) { const b = el('button', null, v); b.dataset.v = k; $('#ttPic').append(b); }
+for (const [k, v] of [['sans', 'Clean'], ['rounded', 'Rounded'], ['serif', 'Storybook']]) { const b = el('button', null, v); b.dataset.v = k; $('#ttFont').append(b); }
+function ttOptSync() {
+  const P = S.set.tt, col = TT_COLS[P.col] || TT_COLS[0], own = !!(P.c1 && P.c2);
+  $('#ttC1').value = own ? P.c1 : col[0]; $('#ttC2').value = own ? P.c2 : col[1]; $('#ttCClear').hidden = !own;
+  $('#ttMaxIn').value = ttMax(); $('#ttBars').checked = P.bars !== false; $('#ttBest').checked = !!P.best;
+  document.querySelectorAll('#ttMax button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === ttMax())));
+  document.querySelectorAll('#ttPic button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (P.pic || 'm'))));
+  document.querySelectorAll('#ttFont button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (P.font || 'sans'))));
+}
+const ttSet = (fn, sync) => { fn(S.set.tt); save(); if (sync) edSync(); else edDraw(); };
+const ttOwn = () => ttSet(P => { P.c1 = $('#ttC1').value; P.c2 = $('#ttC2').value; $('#ttCClear').hidden = false; document.querySelectorAll('#ttCols button').forEach(b => b.setAttribute('aria-pressed', 'false')); });
+$('#ttC1').oninput = ttOwn; $('#ttC2').oninput = ttOwn;
+$('#ttCClear').onclick = () => ttSet(P => { P.c1 = P.c2 = null; }, true);
+$('#ttMax').onclick = e => { const b = e.target.closest('button'); if (b) ttSet(P => { P.max = +b.dataset.v; }, true); };
+$('#ttMaxIn').oninput = e => ttSet(P => { const v = parseFloat(e.target.value); P.max = v > 0 ? v : 100; document.querySelectorAll('#ttMax button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === P.max))); });
+$('#ttBars').onchange = e => ttSet(P => { P.bars = e.target.checked; });
+$('#ttBest').onchange = e => ttSet(P => { P.best = e.target.checked; });
+$('#ttPic').onclick = e => { const b = e.target.closest('button'); if (b) ttSet(P => { P.pic = b.dataset.v; }, true); };
+$('#ttFont').onclick = e => { const b = e.target.closest('button'); if (b) ttSet(P => { P.font = b.dataset.v; }, true); };
 const ttEdit = fn => { if (ed.it && ed.it.tt) { fn(ed.it.tt); save(); edDraw(); } };
 $('#ttName').oninput = e => ttEdit(t => { t.name = e.target.value; });
 $('#ttFact').oninput = e => ttEdit(t => { t.fact = e.target.value; });
@@ -1913,10 +1975,13 @@ async function makePDF() {
       c.width = W; drawCard(ctx, W, HP, uniq[i]);
       idx.set(uniq[i].id, images.length); images.push({ bytes: await jpegBytes(c), w: W, h: HP });
     }
-    let bi = -1, bleed = null;
-    if (hasBack()) {
-      c.width = W; drawCard(ctx, W, HP, S.back);
-      bleed = edgeColour(ctx, W, HP); bi = images.length; images.push({ bytes: await jpegBytes(c), w: W, h: HP });
+    const backs = new Map(), duplex = hasBack();                     // finish → { k: image index, bleed }
+    if (duplex) {
+      c.width = W; drawCard(ctx, W, HP, S.back); const base = edgeColour(ctx, W, HP);
+      for (const fin of new Set(cards.map(backFinOf))) {
+        c.width = W; drawBackFin(ctx, W, HP, fin);
+        backs.set(fin, { k: images.length, bleed: finColour(fin, base) }); images.push({ bytes: await jpegBytes(c), w: W, h: HP });
+      }
     }
     const place = (k, r, col) => `q ${n3(CARD_W)} 0 0 ${n3(h)} ${n3(x0 + col * CARD_W)} ${n3(PAGE_H - (y0 + (r + 1) * h))} cm /I${k} Do Q\n`;
     const marks = S.set.marks ? '0 G 0.3 w\n' + markLines().map(([a, b, d, e]) => `${n3(a)} ${n3(PAGE_H - b)} m ${n3(d)} ${n3(PAGE_H - e)} l S\n`).join('') : '';
@@ -1926,16 +1991,16 @@ async function makePDF() {
       on.forEach((it, i) => {
         const r = Math.floor(i / COLS), col = i % COLS, m = COLS - 1 - col;   // backs mirrored left↔right
         f += place(idx.get(it.id), r, col);
-        if (bi >= 0) {
-          b += place(bi, r, m);
-          if (bleed) bl += `${n3(x0 + m * CARD_W - BLEED)} ${n3(PAGE_H - (y0 + (r + 1) * h) - BLEED)} ${n3(CARD_W + 2 * BLEED)} ${n3(h + 2 * BLEED)} re f\n`;
+        if (duplex) {
+          const B2 = backs.get(backFinOf(it)); b += place(B2.k, r, m);
+          if (B2.bleed) bl += `${B2.bleed.join(' ')} rg ${n3(x0 + m * CARD_W - BLEED)} ${n3(PAGE_H - (y0 + (r + 1) * h) - BLEED)} ${n3(CARD_W + 2 * BLEED)} ${n3(h + 2 * BLEED)} re f\n`;
         }
       });
       pages.push({ ops: f + marks, used: on.map(it => idx.get(it.id)) });
-      if (bi >= 0) pages.push({ ops: (bleed ? `${bleed.join(' ')} rg\n${bl}` : '') + b + marks, used: [bi] });
+      if (duplex) pages.push({ ops: bl + b + marks, used: on.map(it => backs.get(backFinOf(it)).k) });
     }
     c.width = c.height = 0;
-    showPDF(buildPDF(pages, images), pages.length, bi >= 0);
+    showPDF(buildPDF(pages, images), pages.length, duplex);
     $('#toast').classList.remove('show');
   } catch (e) { toast('Sorry — the PDF could not be made'); console.error(e); }
   btn.disabled = false;
@@ -1984,7 +2049,7 @@ $('#pickJson').onchange = async e => {
 };
 
 /* ───────── saved layouts ───────── */
-const snap = () => JSON.parse(JSON.stringify({ items: S.items, back: S.back, set: { h: S.set.h, marks: S.set.marks, tt: S.set.tt, series: S.set.series } }));
+const snap = () => JSON.parse(JSON.stringify({ items: S.items, back: S.back, set: { h: S.set.h, marks: S.set.marks, tt: S.set.tt, series: S.set.series, finBack: !!S.set.finBack } }));
 const stateIds = st => (st.items || []).map(x => x.id).concat(st.back ? [st.back.id] : []);
 function lyRender() {
   const box = $('#lyList'); box.textContent = '';
@@ -2162,23 +2227,26 @@ $('#fdDel').onclick = () => {
 $('#fdDone').onclick = () => { fd.F = null; refreshLabels(); render(); fmRender(); swapSheet('#frames'); };
 
 /* ───────── trumps packs: saved sets of pack name + categories + colour ───────── */
+const ttOf = P => { const t = Object.assign({}, P, { cats: P.cats.slice() }); delete t.id; return t; };   // a saved pack → the pack in use
 function normPack(o) {
   if (!o || typeof o !== 'object') return null;
-  return { id: String(o.id || 'p' + uid()), title: String(o.title || o.name || 'Pack').slice(0, 26), cats: pad6((Array.isArray(o.cats) ? o.cats : []).map(x => String(x || '').slice(0, 16))), col: clamp(o.col | 0, 0, TT_COLS.length - 1) };
+  const hex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : null;
+  return { id: String(o.id || 'p' + uid()), title: String(o.title || o.name || 'Pack').slice(0, 26), cats: pad6((Array.isArray(o.cats) ? o.cats : []).map(x => String(x || '').slice(0, 16))), col: clamp(o.col | 0, 0, TT_COLS.length - 1),
+    c1: hex(o.c1), c2: hex(o.c2), max: +o.max > 0 ? +o.max : 100, bars: o.bars !== false, best: !!o.best, pic: ['s', 'm', 'l'].includes(o.pic) ? o.pic : 'm', font: ['sans', 'rounded', 'serif'].includes(o.font) ? o.font : 'sans' };
 }
 function savePack() {
   const P = normPack(S.set.tt), i = CFG.packs.findIndex(x => x.title.toLowerCase() === P.title.toLowerCase());
   if (i >= 0) { P.id = CFG.packs[i].id; CFG.packs[i] = P; } else CFG.packs.push(P);
   saveCfg(); packChips(); suRender(); toast(i >= 0 ? 'Pack updated' : `Pack “${P.title}” saved`);
 }
-function loadPack(P) { S.set.tt = { title: P.title, cats: P.cats.slice(), col: P.col }; save(); if (ed.it) edSync(); render(); toast(`Using “${P.title}”`); }
+function loadPack(P) { S.set.tt = ttOf(P); save(); if (ed.it) edSync(); render(); toast(`Using “${P.title}”`); }
 function packChips() {
   const box = $('#ttPacks'); box.textContent = '';
   if (!CFG.packs.length) box.append(el('span', 'hint', 'None saved yet.'));
   for (const P of CFG.packs) { const b = el('button', null, P.title); b.onclick = () => loadPack(P); b.setAttribute('aria-pressed', String(P.title === S.set.tt.title)); box.append(b); }
 }
 $('#ttSavePack').onclick = savePack;
-const PACK_HELP = ['Card Sheets trumps pack. title: pack name. cats: up to 6 category names (empty text = unused). col: colour number 0-5. Load it with Setup > Import pack file.'];
+const PACK_HELP = ['Card Sheets trumps pack. title: pack name. cats: up to 6 category names (empty text = unused). col: swatch number 0-5, or c1 and c2 for your own two colours. max: top score. bars and best: true or false. pic: s, m or l. font: sans, rounded or serif. Load it with Setup > Import pack file.'];
 const exportPack = P => saveFile(`${safeName(P.title)}.pack.json`, JSON.stringify(Object.assign({ _help: PACK_HELP, format: 'card-sheets-pack', version: 1 }, P), null, 2));
 function importPack(o) {
   const P = normPack(o); if (!P) throw new Error('That pack file is empty');
@@ -2189,7 +2257,7 @@ function importPack(o) {
 /* ───────── setup: levels, packs and the one-file app setup ───────── */
 function suRender() {
   const box = $('#suPacks'); box.textContent = ''; $('#suLevels').value = CFG.levels.join(', ');
-  $('#suSet').value = S.set.series.name || ''; $('#suAuto').checked = !!S.set.series.auto; suTypes();
+  $('#suSet').value = S.set.series.name || ''; $('#suAuto').checked = !!S.set.series.auto; $('#suFinBack').checked = !!S.set.finBack; suTypes();
   if (!CFG.packs.length) box.append(el('p', 'hint', 'No saved packs yet.'));
   for (const P of CFG.packs) {
     const li = el('div', 'li'), nm = el('div', 'nm', P.title), mk = (t, cls, fn, lab) => { const b = el('button', 'btn ' + cls, t); b.onclick = fn; if (lab) b.setAttribute('aria-label', lab); return b; };
@@ -2206,26 +2274,28 @@ const CONFIG_HELP = [
   'Card Sheets setup file: everything that can be configured, in one place. Edit it in any text or code editor, then load it with Setup > Import setup file.',
   'labels: renamed wording, keyed by id (for example "style.duel": "Showdown"). Remove a line to go back to the original.',
   'levels: Monster evolution level names, lowest first. types: k (id), n (name), e (symbol), c (two colours). packs: saved trumps packs. frames: your own frames (same format as a frame file).',
-  'settings: h is the card height in mm (88 or 84), marks turns crop marks on or off, add is the style new photos get, tt is the trumps pack in use, series is the set name and automatic numbering.',
+  'settings: h is the card height in mm (88 or 84), marks turns crop marks on or off, add is the style new photos get, tt is the trumps pack in use, series is the set name and automatic numbering, finBack gives special-finish cards a matching backing.',
 ];
 $('#suExport').onclick = () => saveFile('Card Sheets setup.json', JSON.stringify({ _help: CONFIG_HELP, format: 'card-sheets-config', version: 1, saved: new Date().toISOString(),
   labels: CFG.labels, levels: CFG.levels, types: CFG.types || Object.entries(TYPES).map(([k, T]) => ({ k, n: T.n, e: T.e, c: T.c })), packs: CFG.packs, frames: CFG.frames,
-  settings: { h: S.set.h, marks: S.set.marks, add: S.set.add, tt: S.set.tt, series: S.set.series } }, null, 2));
+  settings: { h: S.set.h, marks: S.set.marks, add: S.set.add, tt: S.set.tt, series: S.set.series, finBack: !!S.set.finBack } }, null, 2));
 $('#suImport').onclick = () => pickJson('config');
 function importConfig(o) {
   if (!confirm('Load this setup file?\nIt replaces your names, levels, packs and defaults, and adds or updates its frames. Cards and saved layouts are kept.')) return;
   CFG.labels = o.labels && typeof o.labels === 'object' && !Array.isArray(o.labels) ? o.labels : {};
   CFG.levels = cleanList(o.levels, DEF_LEVELS); CFG.packs = (Array.isArray(o.packs) ? o.packs : []).map(normPack).filter(Boolean);
   CFG.types = Array.isArray(o.types) ? o.types : null; applyTypes();
+  if (o.settings && 'finBack' in o.settings) S.set.finBack = !!o.settings.finBack;
   if (o.settings && o.settings.series) S.set.series = { name: String(o.settings.series.name || ''), auto: !!o.settings.series.auto };
   for (const raw of Array.isArray(o.frames) ? o.frames : []) { try { const F = normFrame(raw), i = CFG.frames.findIndex(x => x.id === F.id); if (i >= 0) CFG.frames[i] = F; else CFG.frames.push(F); } catch (e) {} }
   const st = o.settings || {}; if (st.h === 84 || st.h === 88) S.set.h = st.h; if ('marks' in st) S.set.marks = !!st.marks; if (st.add) S.set.add = String(st.add);
-  const P = normPack(st.tt); if (P) S.set.tt = { title: P.title, cats: P.cats, col: P.col };
+  const P = normPack(st.tt); if (P) S.set.tt = ttOf(P);
   saveCfg(); save(); done(); toast('Setup loaded');
 }
 
 $('#suSet').oninput = e => { S.set.series.name = e.target.value; save(); };
 $('#suAuto').onchange = e => { S.set.series.auto = e.target.checked; save(); };
+$('#suFinBack').onchange = e => { S.set.finBack = e.target.checked; save(); };
 
 /* ───────── types editor ───────── */
 function typesSync() { CFG.types = Object.entries(TYPES).map(([k, T]) => ({ k, n: T.n, e: T.e, c: T.c.slice() })); saveCfg(); }
@@ -2250,7 +2320,7 @@ $('#suTypeAdd').onclick = () => { TYPES['t' + uid()] = { n: 'New type', e: '✨'
 
 /* ───────── card data as a spreadsheet (CSV) ───────── */
 function rowOf(it, i) {
-  const o = cardObj(it), st = styleOf(it), r = { card: i + 1, style: (styleList().find(x => x[0] === st) || [0, st])[1], name: cardName(it), level: '', from: '', rarity: it.rar == null ? '' : it.rar + 1, copies: it.copies || 1, filter: it.filter || 'none', finish: FIN[it.fin] ? it.fin : 'none' };
+  const o = cardObj(it), st = styleOf(it), r = { card: i + 1, style: (styleList().find(x => x[0] === st) || [0, st])[1], name: cardName(it), level: '', from: '', rarity: it.rar == null ? '' : it.rar + 1, copies: it.copies || 1, filter: it.filter || 'none', finish: FIN[it.fin] ? it.fin : 'none', finish_back: it.finBack == null ? '' : it.finBack ? 'yes' : 'no' };
   if (!o) return r;
   if (it.tc) {
     r.level = CFG.levels[o.level | 0] || ''; r.from = evoFrom(o); for (const k of ['tier', 'type', 'gold', 'hp', 'species']) r[k] = o[k] ?? '';
@@ -2265,7 +2335,7 @@ function rowOf(it, i) {
 function applyRow(it, row) {
   const g = k => { const v = row[String(k).toLowerCase()]; return v == null ? '' : String(v).trim(); }, yes = v => /^(true|yes|y|1)$/i.test(v);
   if (g('style')) { const w = styleList().find(([k, l]) => l.toLowerCase() === g('style').toLowerCase() || k === g('style')); if (w) setStyle(it, w[0]); }
-  if (g('rarity')) it.rar = clamp((parseInt(g('rarity'), 10) || 1) - 1, 0, 3); if (g('copies')) it.copies = clamp(parseInt(g('copies'), 10) || 1, 1, 99); if (g('filter') in FX) it.filter = g('filter'); if (g('finish') in FIN) it.fin = g('finish');
+  if (g('rarity')) it.rar = clamp((parseInt(g('rarity'), 10) || 1) - 1, 0, 3); if (g('copies')) it.copies = clamp(parseInt(g('copies'), 10) || 1, 1, 99); if (g('filter') in FX) it.filter = g('filter'); if (g('finish') in FIN) it.fin = g('finish'); if (g('finish_back')) it.finBack = /^(true|yes|y|1|match)$/i.test(g('finish_back'));
   const o = cardObj(it); if (!o) return;
   if (g('name')) o.name = g('name');
   const lv = L => { const v = g('level'); if (!v || !L.length) return; const i = L.findIndex(x => x.toLowerCase() === v.toLowerCase()); o.level = i >= 0 ? i : clamp((parseInt(v, 10) || 1) - 1, 0, L.length - 1); };
