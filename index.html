@@ -247,7 +247,7 @@ details>*:last-child{margin-bottom:12px}
   </section>
 
   <section id="pages" aria-label="Sheets"></section>
-  <p class="foot">Photos stay on this device.<span>v1.9</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.10</span></p>
 </main>
 
 <div class="bar"><div>
@@ -270,7 +270,10 @@ details>*:last-child{margin-bottom:12px}
       <label class="lbl">Zoom<input type="range" id="edZoom" min="1" max="3" step="0.01"></label>
       <div class="row">
         <button class="btn small ghost" id="edRot">⟳ Rotate</button>
-        <div class="seg" id="edFit" role="group" aria-label="Fit"><button data-v="fill">Fill</button><button data-v="fit">Fit</button></div>
+        <div class="seg" id="edFit" role="group" aria-label="Fit"><button data-v="fill">Fill</button><button data-v="fit">Fit</button><button data-v="stretch">Stretch</button></div>
+      </div>
+      <div class="row">
+        <label class="switch"><input type="checkbox" id="edTrim"><span>Trim plain edges</span></label>
       </div>
       <div class="row frontonly">
         <div class="step" aria-label="Copies"><button id="cMinus" aria-label="Fewer copies">−</button><output id="cOut">1</output><button id="cPlus" aria-label="More copies">＋</button></div>
@@ -617,7 +620,7 @@ let LAYOUTS = [];                 // [{ id, name, date, state }]
 const inLayouts = id => LAYOUTS.some(L => (L.state.items || []).some(x => x.id === id) || (L.state.back && L.state.back.id === id));
 function drop(id) {               // forget an image; its file is kept while any saved layout still uses it
   const im = imgs.get(id); if (im) URL.revokeObjectURL(im.src); imgs.delete(id); thumbs.delete(id);
-  const fx = fxCache.get(id); if (fx) { fx.cv.width = 0; fxCache.delete(id); }
+  const fx = fxCache.get(id); if (fx) { fx.cv.width = 0; fxCache.delete(id); } trims.delete(id);
   if (!inLayouts(id)) DB.del('blobs', id).catch(() => {});
 }
 let cfgT;
@@ -802,15 +805,32 @@ function rr(c, x, y, w, h, r) {
   c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
   c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
 }
-/* Photo into a box. Within 12% of the box shape it is reshaped to fill (keeps a pre-made card's border intact);
-   otherwise Fill crops and Fit letterboxes on white. Zoom and pan apply on top. */
+const trims = new Map();           // id → plain border found on each side, as fractions of the picture
+function trimOf(it) {               // a white or flat-colour strip baked into the picture's edges
+  if (trims.has(it.id)) return trims.get(it.id);
+  const src = imgs.get(it.id), none = { l: 0, t: 0, r: 0, b: 0 }; if (!src) return none;
+  const k = Math.min(1, 280 / Math.max(src.naturalWidth, src.naturalHeight)), w = Math.max(4, Math.round(src.naturalWidth * k)), h = Math.max(4, Math.round(src.naturalHeight * k));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data; cv.width = cv.height = 0;
+  const line = (i, col) => { const n = col ? h : w, o = []; for (let j = 0; j < n; j++) { const p = (col ? j * w + i : i * w + j) * 4; o.push(d[p], d[p + 1], d[p + 2]); } return o; };
+  const side = (col, fromEnd) => {  // how many lines in from this side stay the same plain colour as the outermost one
+    const n = col ? w : h, at = i => line(fromEnd ? n - 1 - i : i, col), first = at(0), m = first.length / 3;
+    const ref = [0, 1, 2].map(ch => { const a = []; for (let j = 0; j < m; j++) a.push(first[j * 3 + ch]); return a.sort((p, q) => p - q)[m >> 1]; });
+    const plain = a => { let ok = 0; for (let j = 0; j < m; j++) if (Math.abs(a[j * 3] - ref[0]) + Math.abs(a[j * 3 + 1] - ref[1]) + Math.abs(a[j * 3 + 2] - ref[2]) < 48) ok++; return ok / m > .97; };
+    if (!plain(first)) return 0; let i = 1; while (i < n * .3 && plain(at(i))) i++; return Math.min(.3, (i + .6) / n);
+  };
+  const t = { l: side(true, false), r: side(true, true), t: side(false, false), b: side(false, true) }; trims.set(it.id, t); return t;
+}
+/* Photo into a box. Fill: within 12% of the box shape it is reshaped to fill (keeps a pre-made card's border intact), otherwise cropped.
+   Fit: whole photo on white. Stretch: fills the width and the height exactly, whatever the shape. Zoom, pan and stretch sliders apply on top. */
 function drawPhoto(c, x, y, w, h, it, img) {
-  const odd = it.rot % 2 === 1;
-  const nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height, iw = odd ? nh : nw, ih = odd ? nw : nh;
+  const odd = it.rot % 2 === 1, W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height, tm = it.trim ? trimOf(it) : null;
+  const sx0 = tm ? W0 * tm.l : 0, sy0 = tm ? H0 * tm.t : 0, nw = tm ? W0 * (1 - tm.l - tm.r) : W0, nh = tm ? H0 * (1 - tm.t - tm.b) : H0, iw = odd ? nh : nw, ih = odd ? nw : nh;
   const ir = iw / ih, r = w / h; let dw, dh;
   if (it.fit === 'fit') { if (ir > r) { dw = w; dh = w / ir; } else { dh = h; dw = h * ir; } }
-  else if (Math.abs(ir / r - 1) <= .12) { dw = w; dh = h; }
+  else if (it.fit === 'stretch' || Math.abs(ir / r - 1) <= .12) { dw = w; dh = h; }
   else if (ir > r) { dh = h; dw = h * ir; } else { dw = w; dh = w / ir; }
+  dw *= 1 + clamp(+it.sx || 0, -60, 100) / 100; dh *= 1 + clamp(+it.sy || 0, -60, 100) / 100;      // stretch one direction only
   const z = it.zoom || 1, tilt = (+it.tilt || 0) * Math.PI / 180; dw *= z; dh *= z;
   if (tilt) { const g = Math.abs(Math.cos(tilt)) + Math.abs(Math.sin(tilt)) * Math.max(w / h, h / w); dw *= g; dh *= g; }   // grow so no corners show
   const mx = Math.max(0, (dw - w) / 2), my = Math.max(0, (dh - h) / 2);
@@ -819,7 +839,7 @@ function drawPhoto(c, x, y, w, h, it, img) {
   c.save(); c.translate(x + w / 2 + (it.px || 0) * mx, y + h / 2 + (it.py || 0) * my);
   if (it.flip) c.scale(-1, 1); c.rotate(it.rot * Math.PI / 2 + tilt);
   c.imageSmoothingQuality = 'high';
-  if (odd) c.drawImage(img, -dh / 2, -dw / 2, dh, dw); else c.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+  if (odd) c.drawImage(img, sx0, sy0, nw, nh, -dh / 2, -dw / 2, dh, dw); else c.drawImage(img, sx0, sy0, nw, nh, -dw / 2, -dh / 2, dw, dh);
   c.restore();
   const vig = it.adj ? clamp((+it.adj.vig || 0) / 100, 0, 1) : 0;
   if (vig) { const cx = x + w / 2, cy = y + h / 2, g = c.createRadialGradient(cx, cy, Math.min(w, h) * .32, cx, cy, Math.hypot(w, h) / 2); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${(vig * .8).toFixed(3)})`); c.fillStyle = g; c.fillRect(x, y, w, h); }
@@ -1667,7 +1687,7 @@ function edDraw() {
 function edSync() {
   const it = ed.it; if (!it) return;
   $('#edZoom').value = it.zoom || 1; $('#cOut').textContent = it.copies || 1;
-  document.querySelectorAll('#edFit button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === it.fit)));
+  document.querySelectorAll('#edFit button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === it.fit))); $('#edTrim').checked = !!it.trim;
   adjSync(); ovList();
   const style = styleOf(it), on = style === 'tc';
   document.querySelectorAll('#edFin button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (FIN[it.fin] ? it.fin : 'none'))));
@@ -1716,8 +1736,9 @@ $('#edDone').onclick = done;
 $('#edZoom').oninput = e => { if (ed.it) { ed.it.zoom = +e.target.value; save(); edDraw(); } };
 $('#edRot').onclick = () => edit(it => { it.rot = (it.rot + 1) % 4; it.px = it.py = 0; });
 $('#edFx').onclick = e => { const b = e.target.closest('button'); if (b) edit(it => { it.filter = b.dataset.v; }); };
-const ADJ = [['blur', 'Edge blur', 0, 100], ['bri', 'Brightness', -50, 50], ['con', 'Contrast', -50, 50], ['sat', 'Colour', -50, 50], ['warm', 'Warmth', -50, 50], ['vig', 'Vignette', 0, 100], ['str', 'Filter strength', 0, 100], ['tilt', 'Straighten', -15, 15]];
-const adjVal = (it, k) => k === 'tilt' ? (+it.tilt || 0) : it.adj && it.adj[k] != null ? +it.adj[k] : (k === 'str' ? 100 : 0);
+const ADJ = [['sx', 'Stretch width', -30, 60], ['sy', 'Stretch height', -30, 60], ['blur', 'Edge blur', 0, 100], ['bri', 'Brightness', -50, 50], ['con', 'Contrast', -50, 50], ['sat', 'Colour', -50, 50], ['warm', 'Warmth', -50, 50], ['vig', 'Vignette', 0, 100], ['str', 'Filter strength', 0, 100], ['tilt', 'Straighten', -15, 15]];
+const OWN = ['tilt', 'sx', 'sy'];          // kept on the card itself, not under adj
+const adjVal = (it, k) => OWN.includes(k) ? (+it[k] || 0) : it.adj && it.adj[k] != null ? +it.adj[k] : (k === 'str' ? 100 : 0);
 for (const [k, l, lo, hi] of ADJ) { const w = el('label', 'lbl'), i = el('input'), o = el('output'); i.type = 'range'; i.min = lo; i.max = hi; i.step = 1; i.dataset.k = k; w.append(document.createTextNode(l), o, i); $('#adjBox').append(w); }
 function adjSync() {
   const it = ed.it; if (!it) return; document.querySelectorAll('#adjBox input').forEach(i => { i.value = adjVal(it, i.dataset.k); i.previousSibling.textContent = i.value; });
@@ -1725,11 +1746,12 @@ function adjSync() {
 }
 $('#adjBox').addEventListener('input', e => {
   const it = ed.it, k = e.target.dataset.k; if (!it || !k) return;
-  if (k === 'tilt') it.tilt = +e.target.value; else (it.adj = it.adj || {})[k] = +e.target.value;
+  if (OWN.includes(k)) it[k] = +e.target.value; else (it.adj = it.adj || {})[k] = +e.target.value;
   e.target.previousSibling.textContent = e.target.value; save(); edDraw();
 });
 $('#edFlip').onclick = () => edit(it => { it.flip = !it.flip; });
-$('#edAdjReset').onclick = () => edit(it => { it.adj = null; it.tilt = 0; it.flip = false; it.bg = null; });
+$('#edAdjReset').onclick = () => edit(it => { it.adj = null; it.tilt = 0; it.sx = 0; it.sy = 0; it.flip = false; it.bg = null; });
+$('#edTrim').onchange = e => edit(it => { it.trim = e.target.checked; it.px = it.py = 0; });
 $('#bgOn').onchange = e => edit(it => { it.bg = Object.assign({ tol: 30, col: '#3aa0ff' }, it.bg, { on: e.target.checked }); });
 $('#bgCol').oninput = e => { if (ed.it && ed.it.bg) { ed.it.bg.col = e.target.value; save(); edDraw(); } };
 $('#bgTol').oninput = e => { if (ed.it && ed.it.bg) { ed.it.bg.tol = +e.target.value; save(); edDraw(); } };
