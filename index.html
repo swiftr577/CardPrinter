@@ -254,7 +254,7 @@ details>*:last-child{margin-bottom:12px}
   </section>
 
   <section id="pages" aria-label="Sheets"></section>
-  <p class="foot">Photos stay on this device.<span>v1.12</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.13</span></p>
 </main>
 
 <div class="bar"><div>
@@ -1191,13 +1191,13 @@ const FRAMES = {
     fields: f => { const st = stLabels(f.sport); return [
       { k: 'sport', l: 'Sport', t: 'pick', opts: Object.keys(SPORTS).map(k => ({ v: k, l: tr('sport.' + k) })) }, { k: 'col', l: 'Team colour', t: 'pick', sw: true, opts: TT_COLS.map((c2, i) => ({ v: i, bg: `linear-gradient(135deg,${c2[0]},${c2[1]})` })) },
       { k: 'team', l: 'Team', t: 'text', max: 26 }, { k: 'pos', l: 'Position', t: 'text', half: true, max: 16 }, { k: 'num', l: 'Shirt no.', t: 'num' }, { k: 'season', l: 'Season', t: 'num' },
-      { k: 'v1', l: st[0], t: 'num' }, { k: 'v2', l: st[1], t: 'num' }, { k: 'v3', l: st[2], t: 'num' }, { k: 'rookie', l: tr('sport.rookie'), t: 'toggle' }]; },
+      { k: 'v1', l: st[0], t: 'num' }, { k: 'v2', l: st[1], t: 'num' }, { k: 'v3', l: st[2], t: 'num' }, { k: 'quote', l: tr('sport.quote') + ' (optional)', t: 'area' }, { k: 'rookie', l: tr('sport.rookie'), t: 'toggle' }]; },
   },
 };
 addLabels('Monster and Duel types', Object.fromEntries(Object.entries(TYPES).map(([k, T]) => ['type.' + k, T.n])));
 addLabels('Fantasy cards', Object.assign(Object.fromEntries(Object.entries(FAN).map(([k, T]) => ['realm.' + k, T.n])), { 'fan.atk': 'ATTACK', 'fan.def': 'DEFENCE' }));
 addLabels('Duel cards', { 'duel.atk': 'ATK', 'duel.def': 'DEF' });
-addLabels('Sport cards', Object.assign({ 'sport.rookie': 'ROOKIE' }, ...Object.entries(SPORTS).map(([k, sp]) => ({ ['sport.' + k]: k, ['sport.' + k + '.0']: sp.st[0], ['sport.' + k + '.1']: sp.st[1], ['sport.' + k + '.2']: sp.st[2] }))));
+addLabels('Sport cards', Object.assign({ 'sport.rookie': 'ROOKIE', 'sport.quote': 'Favourite quote' }, ...Object.entries(SPORTS).map(([k, sp]) => ({ ['sport.' + k]: k, ['sport.' + k + '.0']: sp.st[0], ['sport.' + k + '.1']: sp.st[1], ['sport.' + k + '.2']: sp.st[2] }))));
 const stLabels = sport => [0, 1, 2].map(i => tr(`sport.${SPORTS[sport] ? sport : 'Football'}.${i}`));
 const BUILTIN = ['photo', 'tc', 'tt', 'fantasy', 'duel', 'sport'];
 const styleList = () => BUILTIN.map(v => [v, tr('style.' + v)]).concat(CFG.frames.map(F => ['c:' + F.id, F.name || 'Custom']));
@@ -1290,7 +1290,7 @@ function drawSport(c, W, H, it, img) {
   drawPhoto(c, 0, 0, 744, h, it, img);
   let g = c.createLinearGradient(0, 0, 0, 230); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 744, 230);
   // slanted team band
-  const by = h - 310;
+  const quote = String(f.quote || '').trim(), by = h - 310 - (quote ? 82 : 0);          // the optional text line lifts the team band to make room
   poly(c, [[0, by + 46], [744, by - 18], [744, h], [0, h]]); c.fillStyle = '#fff'; c.fill();
   poly(c, [[0, by + 60], [744, by], [744, h], [0, h]]); g = c.createLinearGradient(0, by, 744, h); g.addColorStop(0, col[0]); g.addColorStop(1, col[1]); c.fillStyle = g; c.fill();
   rr(c, 18, 18, 708, h - 36, 14); c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.9)'; c.stroke();
@@ -1303,6 +1303,7 @@ function drawSport(c, W, H, it, img) {
   // name, position, team
   c.textAlign = 'left'; c.fillStyle = '#fff'; const nm = nameOf(f).toUpperCase(); fitText(c, nm, 'italic 900', 60, 24, 656); c.fillText(nm, 44, by + 142);
   const line = [f.pos, f.team].filter(x => String(x || '').trim()).join('  ·  '); fitText(c, line, '700', 25, 14, 656); c.fillStyle = 'rgba(255,255,255,.94)'; c.fillText(line, 46, by + 182);
+  if (quote) { c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,.82)'; c.font = `800 13px ${TF}`; c.fillText(tr('sport.quote').toUpperCase(), 46, by + 214); c.fillStyle = '#fff'; c.font = `italic 600 22px ${TF}`; wrapText(c, quote, 46, by + 242, 652, 27, 2); }
   // three season stats
   const bw = (656 - 24) / 3, sy = h - 104;
   [f.v1, f.v2, f.v3].forEach((v, i) => {
@@ -1931,7 +1932,7 @@ $('#frFields').addEventListener('click', e => {
 // pack settings on the card: what every card of this style shares (Trumps has its own block in its form)
 const PACK_KEYS = {
   tc: () => Object.keys(LBL['Monster cards']), fantasy: () => Object.keys(LBL['Fantasy cards']), duel: () => Object.keys(LBL['Duel cards']),
-  sport: f => { const sp = SPORTS[f.sport] ? f.sport : 'Football'; return ['sport.' + sp, `sport.${sp}.0`, `sport.${sp}.1`, `sport.${sp}.2`, 'sport.rookie']; },
+  sport: f => { const sp = SPORTS[f.sport] ? f.sport : 'Football'; return ['sport.' + sp, `sport.${sp}.0`, `sport.${sp}.1`, `sport.${sp}.2`, 'sport.quote', 'sport.rookie']; },
 };
 function packBuild(style) {
   const wrap = $('#edPack'), box = $('#edPackBox'), it = ed.it, custom = style.startsWith('c:'); box.textContent = '';
@@ -2452,7 +2453,7 @@ function rowOf(it, i) {
   else if (o.kind === 'custom') {
     const F = getFrame(o.fid); r.level = F.levels[o.level | 0] || ''; r.from = evoFrom(o);
     for (const d of F.fields) { const v = (o.vals || {})[d.key]; if (d.slot === 'move') { r[d.label] = (v || {}).name ?? ''; r[d.label + ' value'] = (v || {}).value ?? ''; r[d.label + ' note'] = (v || {}).note ?? ''; } else r[d.label] = v ?? ''; }
-  } else for (const [k, v] of Object.entries(o)) if (!['kind', 'name', 'num', 'fromId'].includes(k) && (v == null || typeof v !== 'object')) r[k] = v ?? '';
+  } else { for (const [k, v] of Object.entries(o)) if (!['kind', 'name', 'num', 'fromId'].includes(k) && (v == null || typeof v !== 'object')) r[k] = v ?? ''; if (o.kind === 'sport') r.quote = o.quote || ''; }
   return r;
 }
 function applyRow(it, row) {
@@ -2475,7 +2476,7 @@ function applyRow(it, row) {
       if (d.slot === 'move') { const m = typeof o.vals[d.key] === 'object' && o.vals[d.key] ? o.vals[d.key] : (o.vals[d.key] = {}); for (const [suf, part] of [['', 'name'], [' value', 'value'], [' note', 'note']]) if (g(d.label + suf)) m[part] = g(d.label + suf); }
       else if (g(d.label)) o.vals[d.key] = g(d.label);
     }
-  } else for (const k of Object.keys(o)) { if (['kind', 'name', 'num'].includes(k) || !g(k)) continue; o[k] = typeof o[k] === 'boolean' ? yes(g(k)) : g(k); }
+  } else for (const k of new Set(Object.keys(o).concat(o.kind === 'sport' ? ['quote'] : []))) { if (['kind', 'name', 'num'].includes(k) || !g(k)) continue; o[k] = typeof o[k] === 'boolean' ? yes(g(k)) : g(k); }
 }
 function parseCSV(t) {
   const rows = []; let row = [], cur = '', q = false; t = String(t).replace(/^\ufeff/, '');
