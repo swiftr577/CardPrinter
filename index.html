@@ -263,7 +263,7 @@ details>*:last-child{margin-bottom:12px}
   </section>
 
   <section id="pages" aria-label="Sheets"></section>
-  <p class="foot">Photos stay on this device.<span>v1.14</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.15</span></p>
 </main>
 
 <div class="bar"><div>
@@ -317,7 +317,7 @@ details>*:last-child{margin-bottom:12px}
     <div class="row" id="bgRow" style="flex-wrap:nowrap"><input type="color" id="bgCol" class="swatch" style="width:56px;flex:none" aria-label="New background colour"><label class="lbl" style="flex:1">Reach<input type="range" id="bgTol" min="5" max="100" step="1"></label></div>
     <div class="row" style="margin-top:8px"><button class="btn small ghost" id="edFlip">⇋ Flip</button><button class="btn small ghost" id="edAdjReset">Reset adjustments</button></div>
   </details>
-  <details id="edOv" class="frontonly" style="margin-top:10px">
+  <details id="edOv" style="margin-top:10px">
     <summary>Stickers, speech and text</summary>
     <div class="row" style="margin-top:4px"><button class="btn small ghost" id="ovText">＋ Text</button><button class="btn small ghost" id="ovBubble">＋ Speech bubble</button></div>
     <div class="emo" id="ovEmo"></div>
@@ -325,16 +325,19 @@ details>*:last-child{margin-bottom:12px}
     <p class="hint">Tap ✥ on an item, then drag it on the preview. Tap ✥ again to go back to moving the photo.</p>
   </details>
 
-  <div class="tcbox frontonly">
-    <div class="lbl">Card style</div>
-    <div class="seg" id="edStyle" role="group" aria-label="Card style"></div>
-    <div class="lbl" style="margin:10px 0 6px">Special finish</div>
+  <div id="edFinBlock" style="margin-top:14px">
+    <div class="lbl" style="margin:0 0 6px">Special finish</div>
     <div class="chips" id="edFin" role="group" aria-label="Special finish" style="margin:0"></div>
     <div id="edFinBackWrap" style="display:flex;gap:10px;align-items:center;margin-top:10px">
       <canvas id="edBackPrev" aria-label="Backing preview" style="width:46px;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.35);flex:none;background:#fff"></canvas>
       <div style="flex:1;min-width:0"><div class="lbl" style="margin-bottom:4px">Backing for this card</div>
         <div class="seg" id="edFinBack" role="group" aria-label="Backing for this card"><button data-v=""></button><button data-v="1">Match finish</button><button data-v="0">Normal</button></div></div>
     </div>
+  </div>
+
+  <div class="tcbox frontonly">
+    <div class="lbl">Card style</div>
+    <div class="seg" id="edStyle" role="group" aria-label="Card style"></div>
     <div id="edRarWrap"><div class="lbl" style="margin:10px 0 6px">Rarity</div><div class="chips" id="edRar" role="group" aria-label="Rarity" style="margin:0"></div></div>
     <div id="tcForm" hidden>
       <input class="field" id="tcName" placeholder="Card name" maxlength="22" autocomplete="off" aria-label="Card name">
@@ -412,6 +415,7 @@ details>*:last-child{margin-bottom:12px}
     </details>
   </div>
 
+  <label class="switch backonly" style="margin-top:14px"><input type="checkbox" id="edBackAdv"><span>Advanced edits: stickers, text and special finish</span></label>
   <div class="row end">
     <button class="btn small ghost" id="edReplace">Replace photo</button>
     <button class="btn small danger" id="edDel">Remove</button>
@@ -1748,6 +1752,7 @@ function edSync() {
   adjSync(); ovList();
   const style = styleOf(it), on = style === 'tc';
   document.querySelectorAll('#edFin button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (FIN[it.fin] ? it.fin : 'none'))));
+  const adv = !ed.isBack || !!S.set.backAdv; $('#edOv').hidden = $('#edFinBlock').hidden = !adv; $('#edBackAdv').checked = !!S.set.backAdv;   // on the backing these are tucked behind a switch
   const special = !ed.isBack && FIN[it.fin] && it.fin !== 'none'; $('#edFinBackWrap').hidden = !special;
   if (special) {
     const cur = it.finBack == null ? '' : it.finBack ? '1' : '0';
@@ -1815,6 +1820,7 @@ $('#bgOn').onchange = e => edit(it => { it.bg = Object.assign({ tol: 30, col: '#
 $('#bgCol').oninput = e => { if (ed.it && ed.it.bg) { ed.it.bg.col = e.target.value; save(); edDraw(); } };
 $('#bgTol').oninput = e => { if (ed.it && ed.it.bg) { ed.it.bg.tol = +e.target.value; save(); edDraw(); } };
 $('#edFinBack').onclick = e => { const b = e.target.closest('button'); if (b) edit(it => { it.finBack = b.dataset.v === '' ? null : b.dataset.v === '1'; }); };
+$('#edBackAdv').onchange = e => { S.set.backAdv = e.target.checked; save(); edSync(); };
 $('#edFin').onclick = e => { const b = e.target.closest('button'); if (b) edit(it => { it.fin = b.dataset.v; }); };
 $('#edRar').onclick = e => { const b = e.target.closest('button'); if (b) edit(it => { it.rar = it.rar != null && (it.rar | 0) === +b.dataset.i ? null : +b.dataset.i; }); };
 // stickers, speech bubbles, text
@@ -2102,7 +2108,8 @@ async function makePDF() {
     }
     const backs = new Map(), duplex = hasBack();                     // finish → { k: image index, bleed }
     if (duplex) {
-      c.width = W; drawCard(ctx, W, HP, S.back); const base = edgeColour(ctx, W, HP);
+      const own = S.back.fin; let base; S.back.fin = 'none';
+      try { c.width = W; drawCard(ctx, W, HP, S.back); base = finColour(own, edgeColour(ctx, W, HP)); } finally { S.back.fin = own; }
       for (const fin of new Set(cards.map(backFinOf))) {
         c.width = W; drawBackFin(ctx, W, HP, fin);
         backs.set(fin, { k: images.length, bleed: finColour(fin, base) }); images.push({ bytes: await jpegBytes(c), w: W, h: HP });
