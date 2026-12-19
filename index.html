@@ -263,7 +263,7 @@ details>*:last-child{margin-bottom:12px}
   </section>
 
   <section id="pages" aria-label="Sheets"></section>
-  <p class="foot">Photos stay on this device.<span>v1.15</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.17</span></p>
 </main>
 
 <div class="bar"><div>
@@ -615,7 +615,7 @@ addLabels('Monster cards', { 'tier.basic': 'Basic', 'tier.ex': 'Mega EX', 'tier.
   'tc.evolves': 'Evolves from', 'tc.typeWord': 'type', 'tc.once': 'Once per game.', 'tc.weak': 'WEAKNESS', 'tc.res': 'RESISTANCE', 'tc.retreat': 'RETREAT', 'tc.secret': 'SECRET RARE',
   'tc.ruleEX': 'MEGA RULE · When this card is knocked out, your opponent takes 2 prize cards. Evolving into it ends your turn.',
   'tc.ruleGX': 'GX RULE · When this card is knocked out, your opponent takes 2 prize cards. Only one GX attack per game.' });
-const S = { items: [], back: null, set: { h: 88, marks: true, add: 'photo', series: { name: '', auto: false }, tt: { title: 'Family Legends', cats: pad6(TT_PRESETS.Family), col: 1 } } };
+const S = { items: [], back: null, set: { h: 88, marks: true, music: true, add: 'photo', series: { name: '', auto: false }, tt: { title: 'Family Legends', cats: pad6(TT_PRESETS.Family), col: 1 } } };
 const imgs = new Map();          // id → HTMLImageElement
 let persistOK = true;
 
@@ -1303,7 +1303,8 @@ function drawSport(c, W, H, it, img) {
   drawPhoto(c, 0, 0, 744, h, it, img);
   let g = c.createLinearGradient(0, 0, 0, 230); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 744, 230);
   // slanted team band
-  const quote = String(f.quote || '').trim(), by = h - 310 - (quote ? 82 : 0);          // the optional text line lifts the team band to make room
+  // Band order, most relevant first: name tight under the picture, position and team, the three stats, then the optional quote last.
+  const quote = String(f.quote || '').trim(), by = h - 272 - (quote ? 90 : 0);          // the quote lifts the band to make room; without it the picture gets the space
   poly(c, [[0, by + 46], [744, by - 18], [744, h], [0, h]]); c.fillStyle = '#fff'; c.fill();
   poly(c, [[0, by + 60], [744, by], [744, h], [0, h]]); g = c.createLinearGradient(0, by, 744, h); g.addColorStop(0, col[0]); g.addColorStop(1, col[1]); c.fillStyle = g; c.fill();
   rr(c, 18, 18, 708, h - 36, 14); c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.9)'; c.stroke();
@@ -1314,11 +1315,11 @@ function drawSport(c, W, H, it, img) {
   if (se) { rr(c, 700 - sw, 46, sw, 44, 22); c.fillStyle = col[1]; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(se, 700 - sw / 2, 76); }
   if (f.rookie) { rr(c, 578, 100, 122, 38, 8); c.fillStyle = '#ffd34d'; c.fill(); c.fillStyle = '#2a1c00'; c.textAlign = 'center'; c.font = `900 20px ${TF}`; fitText(c, tr('sport.rookie'), '900', 20, 10, 110); c.textAlign = 'center'; c.fillText(tr('sport.rookie'), 639, 126); }
   // name, position, team
-  c.textAlign = 'left'; c.fillStyle = '#fff'; const nm = nameOf(f).toUpperCase(); fitText(c, nm, 'italic 900', 60, 24, 656); c.fillText(nm, 44, by + 142);
-  const line = [f.pos, f.team].filter(x => String(x || '').trim()).join('  ·  '); fitText(c, line, '700', 25, 14, 656); c.fillStyle = 'rgba(255,255,255,.94)'; c.fillText(line, 46, by + 182);
-  if (quote) { c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,.82)'; c.font = `800 13px ${TF}`; c.fillText(tr('sport.quote').toUpperCase(), 46, by + 214); c.fillStyle = '#fff'; c.font = `italic 600 22px ${TF}`; wrapText(c, quote, 46, by + 242, 652, 27, 2); }
+  c.textAlign = 'left'; c.fillStyle = '#fff'; const nm = nameOf(f).toUpperCase(); fitText(c, nm, 'italic 900', 60, 24, 656); c.fillText(nm, 44, by + 114);
+  const line = [f.pos, f.team].filter(x => String(x || '').trim()).join('  ·  '); fitText(c, line, '700', 25, 14, 656); c.fillStyle = 'rgba(255,255,255,.94)'; c.fillText(line, 46, by + 152);
+  if (quote) { c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,.82)'; c.font = `800 13px ${TF}`; c.fillText(tr('sport.quote').toUpperCase(), 46, by + 264); c.fillStyle = '#fff'; c.font = `italic 600 22px ${TF}`; wrapText(c, quote, 46, by + 291, 652, 27, 2); }
   // three season stats
-  const bw = (656 - 24) / 3, sy = h - 104;
+  const bw = (656 - 24) / 3, sy = by + 168;
   [f.v1, f.v2, f.v3].forEach((v, i) => {
     const x = 44 + i * (bw + 12); rr(c, x, sy, bw, 68, 12); c.fillStyle = 'rgba(0,0,0,.3)'; c.fill();
     c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = `800 34px ${TF}`; c.fillText(String(v ?? ''), x + bw / 2, sy + 36);
@@ -2806,8 +2807,9 @@ const music = (() => {
 })();
 let AC = null;
 function audioCtx() { try { if (!AC || AC.state === 'closed') AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running' && document.visibilityState === 'visible') AC.resume(); return AC; } catch (e) { return null; } }
-const mus = { order: [], i: 0, passes: 4 };      // each tune loops a few times, then the next one takes over
-function musShuffle() { const a = Object.keys(TUNES); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } mus.order = a; mus.i = 0; }
+const mus = { order: [], i: 0, passes: 4, wasLive: false };      // each tune loops a few times, then the next one takes over
+const MUS_SKIP = ['tense', 'spooky', 'stakeout'];               // suspense tunes written for particular games: left out of the shuffle here
+function musShuffle() { const a = Object.keys(TUNES).filter(n => !MUS_SKIP.includes(n)); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } mus.order = a; mus.i = 0; }
 function musPlay() { const c = audioCtx(); if (!c) return; if (!mus.order.length) musShuffle(); music.play(mus.order[mus.i], c); }
 function musStep(d) {
   if (!mus.order.length) musShuffle(); const last = mus.order[mus.i]; mus.i += d;
@@ -2818,10 +2820,16 @@ function musUI() {
   const on = !!S.set.music, b = $('#musBtn'); b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Music on. Tap to turn off' : 'Music off. Tap to turn on');
   $('#musPrev').hidden = $('#musNext').hidden = !on; if (!(window.AudioContext || window.webkitAudioContext)) $('#mus').hidden = true;
 }
-$('#musBtn').onclick = () => { S.set.music = !S.set.music; save(); if (S.set.music) musPlay(); else music.stop(.3); musUI(); };
+$('#musBtn').onclick = () => {
+  if (S.set.music && !mus.wasLive) { musWake(); musUI(); return; }      // marked on but not sounding yet (just opened): this tap starts it instead of switching it off
+  S.set.music = !S.set.music; save(); if (S.set.music) musPlay(); else music.stop(.3); musUI();
+};
 $('#musPrev').onclick = () => musStep(-1); $('#musNext').onclick = () => musStep(1);
 setInterval(() => { if (S.set.music && music.name && music.pass >= mus.passes) musStep(1); }, 1500);
-document.addEventListener('pointerdown', () => { if (S.set.music && !music.name) musPlay(); }, { passive: true });   // left on from last time: sound may only start after a tap
+// Phones only let sound begin from a finished touch, click or key press, so music that is switched on starts (or wakes) on the first of those.
+function musWake() { if (!S.set.music) return; if (!music.name) musPlay(); else if (AC && AC.state !== 'running') { try { AC.resume(); } catch (e) {} } }
+document.addEventListener('pointerdown', () => { mus.wasLive = !!(AC && AC.state === 'running' && music.name); }, { passive: true, capture: true });
+for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(ev, musWake, { passive: true, capture: true });
 document.addEventListener('visibilitychange', () => { try { if (!AC) return; if (document.visibilityState === 'hidden') AC.suspend(); else if (S.set.music) AC.resume(); } catch (e) {} });
 
 /* ───────── boot ───────── */
