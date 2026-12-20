@@ -288,7 +288,7 @@ details>*:last-child{margin-bottom:12px}
 
   <section id="pages" aria-label="Sheets"></section>
   <button class="btn ghost" id="openBox">▣ Make a box for these cards</button>
-  <p class="foot">Photos stay on this device.<span>v1.23</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.24</span></p>
 </main>
 
 <div class="bar"><div>
@@ -454,9 +454,10 @@ details>*:last-child{margin-bottom:12px}
   <h2 id="doneT">PDF ready</h2>
   <p class="meta" id="doneMeta"></p>
   <div class="stack">
-    <button class="btn primary" id="share">Print / Share</button>
-    <a class="btn ghost" id="open" target="_blank" rel="noopener" style="text-decoration:none">Open PDF</a>
-    <a class="btn ghost" id="dl" download="Card sheets.pdf" style="text-decoration:none">Download</a>
+    <button class="btn primary" id="share">Send or share the PDF</button>
+    <a class="btn ghost" id="dl" download="Card sheets.pdf" style="text-decoration:none">Save the PDF file</a>
+    <p class="hint" id="shareHint" style="margin:0"></p>
+    <a class="linkbtn" id="open" target="_blank" rel="noopener" style="display:inline-block;line-height:40px">Preview in the browser</a>
   </div>
   <ol id="tips"></ol>
   <button class="linkbtn" id="doneTips">More tips for printing</button>
@@ -2296,10 +2297,12 @@ let pdfURL, pdfFile;
 function showPDF(blob, nPages, duplex, box) {
   if (pdfURL) URL.revokeObjectURL(pdfURL);
   pdfURL = URL.createObjectURL(blob); pdfFile = null;
-  const fname = box ? 'Card box.pdf' : 'Card sheets.pdf'; $('#dl').download = fname;
+  const fname = (setName() ? safeName(setName()) + (box ? ' box' : ' cards') : box ? 'Card box' : 'Card sheets') + '.pdf'; $('#dl').download = fname;
   try { pdfFile = new File([blob], fname, { type: 'application/pdf' }); } catch (e) {}
   const canShare = !!(pdfFile && navigator.canShare && navigator.canShare({ files: [pdfFile] }));
   $('#share').style.display = canShare ? '' : 'none';
+  $('#shareHint').textContent = canShare ? 'Send or share attaches the PDF itself to Mail, Messages or AirDrop. The browser preview is only for looking: sharing from there sends a link that will not open for anyone else.'
+    : 'This browser can’t hand a file to other apps directly. Save the PDF file, then attach it from Files. The browser preview is only for looking: sharing from there sends a link that will not open for anyone else.';
   $('#open').href = pdfURL; $('#dl').href = pdfURL;
   $('#doneMeta').textContent = box ? `1 A4 page · ${(blob.size / 1048576).toFixed(1)} MB · box ${box}` : `${nPages} A4 page${nPages > 1 ? 's' : ''} · ${(blob.size / 1048576).toFixed(1)} MB · cards 63 × ${S.set.h} mm`;
   const tips = $('#tips'); tips.textContent = '';
@@ -2314,7 +2317,8 @@ function showPDF(blob, nPages, duplex, box) {
 for (const id of ['#openTips', '#doneTips', '#suTips']) $(id).onclick = () => { $('#help').scrollTop = 0; swapSheet('#help'); };
 $('#make').onclick = makePDF;
 $('#printBtn').onclick = printNow;
-$('#share').onclick = async () => { try { await navigator.share({ files: [pdfFile], title: 'Card sheets' }); } catch (e) {} };
+// Share the file and nothing else: adding a title or link makes some apps send that text in place of the attachment.
+$('#share').onclick = async () => { try { await navigator.share({ files: [pdfFile] }); } catch (e) { if (!e || e.name !== 'AbortError') toast('The share sheet didn’t open. Use “Save the PDF file”.'); } };
 $('#doneClose').onclick = closeSheets;
 
 /* ───────── files ───────── */
