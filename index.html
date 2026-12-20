@@ -288,7 +288,7 @@ details>*:last-child{margin-bottom:12px}
 
   <section id="pages" aria-label="Sheets"></section>
   <button class="btn ghost" id="openBox">▣ Make a box for these cards</button>
-  <p class="foot">Photos stay on this device.<span>v1.22</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.23</span></p>
 </main>
 
 <div class="bar"><div>
@@ -619,14 +619,10 @@ details>*:last-child{margin-bottom:12px}
   <button class="btn small ghost" id="bxIdeas">↻ More ideas</button>
   <h3>Artwork</h3>
   <input class="field" id="bxTitle" placeholder="Title on the box" maxlength="34" autocomplete="off" aria-label="Title on the box">
-  <label class="switch"><input type="checkbox" id="bxSides"><span>Title on the sides and lid</span></label>
-  <div class="lbl" style="margin-top:8px">Front panel</div>
-  <div class="chips" id="bxFront" data-slot="front" style="margin:0"></div>
-  <div class="bxpick" id="bxFrontPick"></div>
-  <div class="lbl" style="margin-top:10px">Back panel</div>
-  <div class="chips" id="bxBack" data-slot="back" style="margin:0"></div>
-  <div class="bxpick" id="bxBackPick"></div>
-  <div class="lbl" style="margin-top:10px">Everywhere else</div>
+  <label class="switch"><input type="checkbox" id="bxWords"><span>Words on the box</span></label>
+  <p class="hint" id="bxWordsHint" style="margin:0 0 4px">Off means pictures and colour only: no title, no card count, anywhere.</p>
+  <div id="bxSlots"></div>
+  <div class="lbl" style="margin-top:10px">Background behind everything</div>
   <div class="chips" id="bxBg" style="margin:0"></div>
   <div class="bxpick" id="bxBgPick"></div>
   <h3>Colours</h3>
@@ -2755,8 +2751,13 @@ $('#bdPhoto').onclick = () => { done(); pickOne('back'); };
 $('#bdRemove').onclick = () => { S.back = null; save(); done(); };
 
 /* ───────── card box: a tuck-box net sized to the cards, on one A4 sheet of card ───────── */
-const BOX0 = { n: 0, t: .3, depth: 0, title: '', sides: true, front: 'auto', frontCard: '', back: 'title', backCard: '', bg: 'plain', bgCard: '', imgs: {}, c1: '#2a5bd7', c2: '#101b3f', ink: '#ffd34d' };
-function boxSet() { const B = S.set.box = Object.assign({}, BOX0, S.set.box); B.imgs = B.imgs || {}; return B; }
+const BOX0 = { n: 0, t: .3, depth: 0, title: '', words: true, front: 'auto', frontCard: '', back: 'title', backCard: '', side: 'words', sideCard: '', lid: 'words', lidCard: '', base: 'words', baseCard: '', bg: 'plain', bgCard: '', imgs: {}, c1: '#2a5bd7', c2: '#101b3f', ink: '#ffd34d' };
+function boxSet() {                 // the box settings, completed in place so anything holding on to them stays current
+  const B = S.set.box && typeof S.set.box === 'object' ? S.set.box : (S.set.box = {});
+  if ('sides' in B) { if (B.sides === false) B.side = B.lid = B.base = 'none'; delete B.sides; }      // older setting: one switch for sides, lid and base
+  for (const k of Object.keys(BOX0)) if (!(k in B)) B[k] = k === 'imgs' ? {} : BOX0[k]; if (!B.imgs || typeof B.imgs !== 'object') B.imgs = {};
+  return B;
+}
 function boxDims() {                 // inside size = card + a little room; depth from the number of cards and how thick each is
   const B = boxSet(), n = B.n > 0 ? B.n : Math.max(1, expanded().length), W = CARD_W + 2, H = S.set.h + 2, g = 14, tk = 14, m = 6;
   let D = B.depth > 0 ? +B.depth : Math.max(8, Math.ceil(n * B.t + 2));
@@ -2765,11 +2766,12 @@ function boxDims() {                 // inside size = card + a little room; dept
   const LW = land ? PAGE_H : PAGE_W, LH = land ? PAGE_W : PAGE_H, netW = g + 2 * W + 2 * D, netH = 2 * (D + tk) + H, room = LH - netH, ox = (LW - netW) / 2, oy = room > 36 ? (room - 20) / 2 : room / 2;
   return { n, W, H, D, g, tk, land, tooDeep, holds: Math.max(1, Math.floor((D - 2) / B.t)), LW, LH, netW, netH, ox, oy };
 }
-function boxArt(slot) {              // what a panel really shows, falling back to the title when its choice isn't available
-  const B = boxSet(); let k = B[slot]; if (k === 'auto') k = hasBack() ? 'back' : S.items.length ? 'card' : 'title';
-  if (k === 'back' && !hasBack()) k = 'title';
-  if (k === 'card') { const it = S.items.find(x => x.id === B[slot + 'Card']) || S.items[0]; return it ? { k, it } : { k: 'title' }; }
-  if (k === 'img') { const im = imgs.get(B.imgs[slot]); return im ? { k, im } : { k: 'title' }; }
+const BOX_PARTS = [['front', 'Front panel'], ['back', 'Back panel'], ['side', 'Both sides'], ['lid', 'Lid'], ['base', 'Base']];
+function boxArt(slot) {              // what a part really shows; a picture choice that isn't available falls back to words
+  const B = boxSet(), plain = slot === 'front' || slot === 'back' ? 'title' : 'words'; let k = B[slot]; if (k === 'auto') k = hasBack() ? 'back' : S.items.length ? 'card' : 'title';
+  if (k === 'back' && !hasBack()) k = plain;
+  if (k === 'card') { const it = S.items.find(x => x.id === B[slot + 'Card']) || S.items[0]; return it ? { k, it } : { k: plain }; }
+  if (k === 'img') { const im = imgs.get(B.imgs[slot]); return im ? { k, im } : { k: plain }; }
   return { k };
 }
 function coverImg(c, im, x, y, w, h) { const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.max(w / iw, h / ih), sw = w / k, sh = h / k; c.drawImage(im, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h); }
@@ -2794,33 +2796,35 @@ function drawBox(c, PW, PH, lite) {  // everything below is in millimetres
     c.globalAlpha = 1;
   }
   c.restore();
-  // lettering: outlined when it sits on a picture
+  // lettering: outlined when it sits on a picture; none at all when words are switched off
+  const wordsOn = B.words !== false, count = `${d.n} card${d.n === 1 ? '' : 's'}`;
   const text = (t, x, y, wgt, size, min, maxW) => { do { c.font = `${wgt} ${size}px ${TF}`; if (c.measureText(t).width <= maxW) break; size -= .25; } while (size > min); if (bgIm) { c.lineJoin = 'round'; c.lineWidth = size * .16; c.strokeStyle = 'rgba(0,0,0,.65)'; c.strokeText(t, x, y); } c.fillText(t, x, y); return size; };
-  c.fillStyle = B.ink; c.textAlign = 'center'; c.textBaseline = 'middle';
-  // front and back panels
   const off = document.createElement('canvas');
-  const panel = (slot, x) => {
-    const a = boxArt(slot);
-    if (a.k === 'img') { c.save(); c.beginPath(); c.rect(x, yT, W, H); c.clip(); coverImg(c, a.im, x, yT, W, H); c.restore(); }
-    else if (a.k === 'back' || a.k === 'card') {
-      off.width = Math.max(60, Math.round(CARD_W * s)); off.height = Math.round(off.width * S.set.h / CARD_W); const o = off.getContext('2d');
-      if (a.k === 'back') drawBackFin(o, off.width, off.height, 'none', lite ? 380 : undefined, lite); else drawCard(o, off.width, off.height, a.it, lite ? 380 : undefined, lite);
-      c.drawImage(off, x + (W - CARD_W) / 2, yT + (H - S.set.h) / 2, CARD_W, S.set.h);
-    } else {
-      let size = 10.5, lines; c.fillStyle = B.ink;
-      do { size -= .5; c.font = `800 ${size}px ${TF}`; lines = []; let line = ''; for (const w of title.split(/\s+/)) { const t2 = line ? line + ' ' + w : w; if (c.measureText(t2).width > W - 12 && line) { lines.push(line); line = w; } else line = t2; } if (line) lines.push(line); } while (size > 3.5 && (lines.length > 3 || lines.some(l => c.measureText(l).width > W - 10)));
-      const lh = size * 1.14, y0 = yT + H * .42 - (lines.length - 1) * lh / 2; lines.forEach((l, i) => text(l, x + W / 2, y0 + i * lh, '800', size, size, W));
-      const ry = y0 + (lines.length - 1) * lh + size * .95; c.fillRect(x + W / 2 - 9, ry, 18, .7); text(`${d.n} card${d.n === 1 ? '' : 's'}`, x + W / 2, ry + 6.5, '700', 4.2, 3, W - 12);
-    }
+  const cardPic = a => { off.width = Math.max(60, Math.round(CARD_W * s)); off.height = Math.round(off.width * S.set.h / CARD_W); const o = off.getContext('2d'); if (a.k === 'back') drawBackFin(o, off.width, off.height, 'none', lite ? 380 : undefined, lite); else drawCard(o, off.width, off.height, a.it, lite ? 380 : undefined, lite); };
+  // a picture filling one part of the box; returns false when that part shows words or nothing
+  const picture = (slot, x, y, w, h, turn) => {
+    const a = boxArt(slot); if (a.k !== 'img' && a.k !== 'back' && a.k !== 'card') return false;
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); if (turn) { c.translate(x + w / 2, y + h / 2); c.rotate(turn); c.translate(-(x + w / 2), -(y + h / 2)); }
+    if (a.k === 'img') coverImg(c, a.im, x, y, w, h);
+    else { cardPic(a); if (slot === 'front' || slot === 'back') c.drawImage(off, x + (w - CARD_W) / 2, y + (h - S.set.h) / 2, CARD_W, S.set.h); else coverImg(c, off, x, y, w, h); }
+    c.restore(); return true;
   };
-  panel('back', xA); panel('front', xC); off.width = off.height = 0;
-  c.fillStyle = B.ink; c.textAlign = 'center'; c.textBaseline = 'middle';
-  if (B.sides !== false) {
-    const turned = (x, y, rot, t, max, maxW) => { c.save(); c.translate(x, y); c.rotate(rot); text(t, 0, 0, '800', max, 2.2, maxW); c.restore(); }, fs = Math.min(D * .5, 7);
-    turned(xB + D / 2, yT + H / 2, -Math.PI / 2, title, fs, H - 12); turned(xD + D / 2, yT + H / 2, Math.PI / 2, title, fs, H - 12);
-    turned(xA + W / 2, yT - D / 2, Math.PI, title, fs, W - 8);                                        // upside down here, so it reads the right way up once the lid is closed
-    turned(xA + W / 2, yB + D / 2, 0, `${d.n} card${d.n === 1 ? '' : 's'}`, Math.min(D * .4, 4.5), W - 8);
+  const ink = () => { c.fillStyle = B.ink; c.textAlign = 'center'; c.textBaseline = 'middle'; };
+  // front and back panels
+  for (const [slot, x] of [['back', xA], ['front', xC]]) {
+    if (picture(slot, x, yT, W, H) || !wordsOn) continue;
+    let size = 10.5, lines; ink();
+    do { size -= .5; c.font = `800 ${size}px ${TF}`; lines = []; let line = ''; for (const w of title.split(/\s+/)) { const t2 = line ? line + ' ' + w : w; if (c.measureText(t2).width > W - 12 && line) { lines.push(line); line = w; } else line = t2; } if (line) lines.push(line); } while (size > 3.5 && (lines.length > 3 || lines.some(l => c.measureText(l).width > W - 10)));
+    const lh = size * 1.14, y0 = yT + H * .42 - (lines.length - 1) * lh / 2; lines.forEach((l, i) => text(l, x + W / 2, y0 + i * lh, '800', size, size, W));
+    const ry = y0 + (lines.length - 1) * lh + size * .95; c.fillRect(x + W / 2 - 9, ry, 18, .7); text(count, x + W / 2, ry + 6.5, '700', 4.2, 3, W - 12);
   }
+  // sides, lid and base: a picture, words, or left plain
+  const turned = (x, y, rot, t, max, maxW) => { ink(); c.save(); c.translate(x, y); c.rotate(rot); text(t, 0, 0, '800', max, 2.2, maxW); c.restore(); }, fs = Math.min(D * .5, 7), says = slot => wordsOn && boxArt(slot).k === 'words';
+  for (const x of [xB, xD]) picture('side', x, yT, D, H);
+  if (says('side')) { turned(xB + D / 2, yT + H / 2, -Math.PI / 2, title, fs, H - 12); turned(xD + D / 2, yT + H / 2, Math.PI / 2, title, fs, H - 12); }
+  if (!picture('lid', xA, yT - D, W, D, Math.PI) && says('lid')) turned(xA + W / 2, yT - D / 2, Math.PI, title, fs, W - 8);      // upside down here, so it is the right way up once the lid is closed
+  if (!picture('base', xA, yB, W, D) && says('base')) turned(xA + W / 2, yB + D / 2, 0, count, Math.min(D * .4, 4.5), W - 8);
+  off.width = off.height = 0;
   // thumb notch and glue tab
   c.beginPath(); c.arc(cx, yT, 9, 0, Math.PI); c.closePath(); c.fillStyle = '#fff'; c.fill();
   c.save(); c.translate(ox + g / 2 + 1, yT + H / 2); c.rotate(-Math.PI / 2); c.fillStyle = '#9a9a9a'; c.font = `700 3.4px ${TF}`; c.fillText('GLUE', 0, 0); c.restore();
@@ -2852,27 +2856,29 @@ function bxDraw() {
     $('#bxInfo').textContent = `Holds ${d.n} card${d.n === 1 ? '' : 's'}. Inside ${d.W} × ${d.H} × ${d.D} mm.` + (d.land ? ' Printed sideways on the sheet to fit.' : '') + (d.tooDeep ? ` That many won't fit one A4 box: this is the deepest that fits and holds about ${d.holds}, so split the set across two boxes.` : '');
   });
 }
-const BX_ART = [['title', 'Title'], ['back', 'Backing'], ['card', 'A card'], ['img', 'Own picture']], BX_BG = [['plain', 'Plain'], ['dots', 'Dots'], ['diamonds', 'Diamonds'], ['stripes', 'Stripes'], ['wrap', 'A card’s photo'], ['img', 'Own picture']];
+const BX_PIC = [['back', 'Backing'], ['card', 'A card'], ['img', 'Own picture']], BX_BG = [['plain', 'Plain'], ['dots', 'Dots'], ['diamonds', 'Diamonds'], ['stripes', 'Stripes'], ['wrap', 'A card’s photo'], ['img', 'Own picture']];
+const cardSelect = (cur, label, onPick) => {
+  const sel = el('select', 'field'); sel.setAttribute('aria-label', label); if (!S.items.length) sel.append(el('option', null, 'No cards yet'));
+  S.items.forEach((x, i) => { const o = el('option', null, `${i + 1}. ${cardName(x) || 'Card ' + (i + 1)}`); o.value = x.id; o.selected = x.id === cur; sel.append(o); });
+  if (S.items.length && !S.items.some(x => x.id === cur)) sel.selectedIndex = 0; sel.onchange = () => onPick(sel.value); return sel;
+};
 function bxSync() {
-  const B = boxSet(); $('#bxN').value = B.n > 0 ? B.n : ''; $('#bxN').placeholder = String(Math.max(1, expanded().length)); $('#bxD').value = B.depth > 0 ? B.depth : ''; $('#bxTitle').value = B.title || ''; $('#bxTitle').placeholder = setName() || tr('app.title'); $('#bxSides').checked = B.sides !== false;
+  const B = boxSet(); $('#bxN').value = B.n > 0 ? B.n : ''; $('#bxN').placeholder = String(Math.max(1, expanded().length)); $('#bxD').value = B.depth > 0 ? B.depth : ''; $('#bxTitle').value = B.title || ''; $('#bxTitle').placeholder = setName() || tr('app.title');
+  $('#bxWords').checked = B.words !== false; $('#bxTitle').disabled = B.words === false;
   document.querySelectorAll('#bxT button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === B.t)));
-  for (const slot of ['front', 'back']) {
-    const cur = B[slot] === 'auto' ? boxArt(slot).k : B[slot], box = $(slot === 'front' ? '#bxFrontPick' : '#bxBackPick'); box.textContent = '';
-    document.querySelectorAll(`#${slot === 'front' ? 'bxFront' : 'bxBack'} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cur)));
-    if (cur === 'card') {
-      const sel = el('select', 'field'); sel.setAttribute('aria-label', 'Which card'); if (!S.items.length) sel.append(el('option', null, 'No cards yet'));
-      S.items.forEach((x, i) => { const o = el('option', null, `${i + 1}. ${cardName(x) || 'Card ' + (i + 1)}`); o.value = x.id; o.selected = x.id === B[slot + 'Card']; sel.append(o); });
-      sel.onchange = () => { B[slot + 'Card'] = sel.value; save(); bxDraw(); }; box.append(sel);
-    } else if (cur === 'img') { const b = el('button', 'btn small ghost', imgs.get(B.imgs[slot]) ? 'Change picture' : 'Choose picture'); b.onclick = () => pickOne('box:' + slot); box.append(b); }
-    else if (cur === 'back' && !hasBack()) box.append(el('span', 'hint', 'No backing set yet, so the title shows.'));
+  const box = $('#bxSlots'); box.textContent = '';
+  for (const [slot, label] of BOX_PARTS) {
+    const main = slot === 'front' || slot === 'back', cur = B[slot] === 'auto' ? boxArt(slot).k : B[slot], chips = el('div', 'chips'), pick = el('div', 'bxpick'); chips.style.margin = '0'; chips.dataset.slot = slot;
+    const lab = el('div', 'lbl', label); lab.style.marginTop = '10px'; box.append(lab, chips, pick);
+    for (const [v, l] of (main ? [['title', 'Words']] : [['words', 'Words'], ['none', 'Plain']]).concat(BX_PIC)) { const b = el('button', null, l); b.dataset.v = v; b.setAttribute('aria-pressed', String(v === cur)); chips.append(b); }
+    if (cur === 'card') pick.append(cardSelect(B[slot + 'Card'], `Which card for the ${label.toLowerCase()}`, v => bxEdit(X => { X[slot + 'Card'] = v; })));
+    else if (cur === 'img') { const b = el('button', 'btn small ghost', imgs.get(B.imgs[slot]) ? 'Change picture' : 'Choose picture'); b.onclick = () => pickOne('box:' + slot); pick.append(b); }
+    else if (cur === 'back' && !hasBack()) pick.append(el('span', 'hint', 'No backing set yet.'));
+    else if (B.words === false && (cur === 'title' || cur === 'words')) pick.append(el('span', 'hint', 'Words are off, so this part shows the background only.'));
   }
   document.querySelectorAll('#bxBg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === B.bg)));
   const bp = $('#bxBgPick'); bp.textContent = '';
-  if (B.bg === 'wrap') {
-    const sel = el('select', 'field'); sel.setAttribute('aria-label', 'Which card’s photo'); if (!S.items.length) sel.append(el('option', null, 'No cards yet'));
-    S.items.forEach((x, i) => { const o = el('option', null, `${i + 1}. ${cardName(x) || 'Card ' + (i + 1)}`); o.value = x.id; o.selected = x.id === B.bgCard; sel.append(o); });
-    sel.onchange = () => { B.bgCard = sel.value; save(); bxDraw(); }; bp.append(sel);
-  }
+  if (B.bg === 'wrap') bp.append(cardSelect(B.bgCard, 'Which card’s photo', v => bxEdit(X => { X.bgCard = v; })));
   if (B.bg === 'img') { const b = el('button', 'btn small ghost', imgs.get(B.imgs.bg) ? 'Change picture' : 'Choose picture'); b.onclick = () => pickOne('box:bg'); bp.append(b); }
   document.querySelectorAll('#bxCols input').forEach(i => { i.value = B[i.dataset.k]; });
   bxDraw();
@@ -2883,7 +2889,6 @@ async function boxImage(file, slot) {
   catch (e) { toast("That image couldn't be read"); }
 }
 for (const [v, l] of [[.1, 'Paper'], [.3, 'Card'], [.5, 'Thick or glued']]) { const b = el('button', null, l); b.dataset.v = v; $('#bxT').append(b); }
-for (const id of ['#bxFront', '#bxBack']) for (const [v, l] of BX_ART) { const b = el('button', null, l); b.dataset.v = v; $(id).append(b); }
 for (const [v, l] of BX_BG) { const b = el('button', null, l); b.dataset.v = v; $('#bxBg').append(b); }
 for (const [k, v] of [['c1', 'Top'], ['c2', 'Bottom'], ['ink', 'Lettering']]) { const l = el('label'), i = el('input'); i.type = 'color'; i.dataset.k = k; l.append(i, document.createTextNode(v)); $('#bxCols').append(l); }
 // design ideas: a handful of ready-made looks built from the set's own cards, backing and colours
@@ -2899,7 +2904,7 @@ function hueOf(im) {                 // the picture's leading colour, weighted t
 }
 const inkFor = h => Math.abs(h - .13) < .1 ? '#ffffff' : '#ffd34d';       // gold lettering, unless the box itself is yellow
 function boxIdeas() {
-  const B = boxSet(), keep = { n: B.n, t: B.t, depth: B.depth, title: B.title, imgs: B.imgs, sides: true }, cards = S.items, any = k => cards.length ? cards[(rnd(cards.length) + k) % cards.length].id : '';
+  const B = boxSet(), keep = { n: B.n, t: B.t, depth: B.depth, title: B.title, imgs: B.imgs }, cards = S.items, any = k => cards.length ? cards[(rnd(cards.length) + k) % cards.length].id : '';
   const base = hasBack() ? 'back' : cards.length ? 'card' : 'title', src = hasBack() && !S.back.design ? imgs.get(S.back.id) : cards[0] && imgs.get(cards[0].id);
   const A = src ? hueOf(src) : { h: Math.random(), s: .6 }, C = cards.length ? hueOf(imgs.get(cards[rnd(cards.length)].id)) : { h: (A.h + .33) % 1, s: .6 };
   const pal = (h, s2) => ({ c1: hslHex(h, clamp(s2 + .15, .45, .8), .46), c2: hslHex(h, clamp(s2 + .2, .45, .85), .15), ink: inkFor(h) }), opp = (A.h + .5) % 1;
@@ -2911,6 +2916,7 @@ function boxIdeas() {
     cards.length ? ['Photo wrap', { front: 'title', back: 'title', bg: 'wrap', bgCard: any(4), c1: '#333333', c2: '#111111', ink: '#ffffff' }]
                  : ['Bright', { front: 'title', back: 'title', bg: 'stripes', c1: hslHex((A.h + .2) % 1, .8, .55), c2: hslHex((A.h + .2) % 1, .8, .3), ink: '#ffffff' }],
   ];
+  if (cards.length) list.push(['Pictures only', Object.assign({ words: false, front: 'card', frontCard: any(5), back: hasBack() ? 'back' : 'card', backCard: any(6), side: 'card', sideCard: any(7), lid: 'card', lidCard: any(8), base: hasBack() ? 'back' : 'none', bg: 'plain' }, pal(C.h, C.s))]);
   return list.map(([name, o]) => [name, Object.assign({}, BOX0, keep, o)]);
 }
 function bxGallery() {
@@ -2921,7 +2927,7 @@ function bxGallery() {
     const b = el('button'), cv = el('canvas'); cv.width = Math.round((r[2] + 2 * pad) * k); cv.height = Math.round((r[3] + 2 * pad) * k);
     cv.getContext('2d').drawImage(page, (r[0] - pad) * k, (r[1] - pad) * k, cv.width, cv.height, 0, 0, cv.width, cv.height);
     b.append(cv, document.createTextNode(name)); b.setAttribute('aria-label', `Use the ${name} design`); b.setAttribute('aria-pressed', 'false');
-    b.onclick = () => { S.set.box = Object.assign({}, cand); save(); bxSync(); box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); toast(`Using “${name}”`); };
+    b.onclick = () => { S.set.box = Object.assign({}, cand, { imgs: boxSet().imgs }); save(); bxSync(); box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); toast(`Using “${name}”`); };
     box.append(b);
   }
   page.width = page.height = 0;
@@ -2933,9 +2939,9 @@ $('#bxN').oninput = e => bxEdit(B => { B.n = Math.max(0, parseInt(e.target.value
 $('#bxD').oninput = e => bxEdit(B => { B.depth = Math.max(0, parseFloat(e.target.value) || 0); });
 $('#bxT').onclick = e => { const b = e.target.closest('button'); if (b) bxEdit(B => { B.t = +b.dataset.v; }, true); };
 $('#bxTitle').oninput = e => bxEdit(B => { B.title = e.target.value; });
-$('#bxSides').onchange = e => bxEdit(B => { B.sides = e.target.checked; });
-for (const id of ['#bxFront', '#bxBack']) $(id).onclick = e => {
-  const b = e.target.closest('button'); if (!b) return; const slot = $(id).dataset.slot;
+$('#bxWords').onchange = e => bxEdit(B => { B.words = e.target.checked; }, true);
+$('#bxSlots').onclick = e => {
+  const b = e.target.closest('.chips button'); if (!b) return; const slot = b.parentElement.dataset.slot;
   bxEdit(B => { B[slot] = b.dataset.v; }, true); if (b.dataset.v === 'img' && !imgs.get(boxSet().imgs[slot])) pickOne('box:' + slot);
 };
 $('#bxBg').onclick = e => { const b = e.target.closest('button'); if (!b) return; bxEdit(B => { B.bg = b.dataset.v; }, true); if (b.dataset.v === 'img' && !imgs.get(boxSet().imgs.bg)) pickOne('box:bg'); };
