@@ -265,6 +265,7 @@ details>*:last-child{margin-bottom:12px}
       <button class="btn primary" id="addPhotos">＋ Add photos</button>
       <div class="addas"><div class="lbl">New photos become</div><div class="chips" id="addAs" role="group" aria-label="New photos become"></div></div>
     </div>
+    <button class="linkbtn" id="importCards">Import card files…</button>
     <button class="linkbtn" id="openConv" hidden>Change every card to one type…</button>
     <button class="backtile" id="backTile">
       <span class="bthumb"><canvas id="backThumb"></canvas><span class="bph">?</span></span>
@@ -290,7 +291,7 @@ details>*:last-child{margin-bottom:12px}
 
   <section id="pages" aria-label="Sheets"></section>
   <button class="btn ghost" id="openBox">▣ Make a box for these cards</button>
-  <p class="foot">Photos stay on this device.<span>v1.32</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.33</span></p>
 </main>
 
 <div class="bar"><div>
@@ -452,6 +453,7 @@ details>*:last-child{margin-bottom:12px}
   <div class="row end">
     <button class="btn small ghost" id="edReplace">Replace photo</button>
     <button class="btn small dark frontonly" id="edDup">⧉ Add a copy of this card</button>
+    <button class="btn small ghost frontonly" id="edExport">Export this card</button>
     <button class="btn small danger" id="edDel">Remove</button>
   </div>
 </div>
@@ -630,6 +632,23 @@ details>*:last-child{margin-bottom:12px}
   <div class="row end"><button class="btn small ghost" id="bdPhoto">Use a photo instead</button><button class="btn small danger" id="bdRemove">Remove backing</button></div>
 </div>
 
+<!-- Export one card -->
+<div class="sheet" id="xcard" role="dialog" aria-modal="true" aria-label="Export this card">
+  <div class="grab"></div>
+  <div class="shd"><b>Export this card</b><button class="btn small dark" id="xcDone">Done</button></div>
+  <div style="display:flex;gap:14px;align-items:center">
+    <canvas id="xcPrev" aria-label="Card preview" style="width:92px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.35);flex:none;background:#fff"></canvas>
+    <p class="hint" id="xcIntro" style="margin:0"></p>
+  </div>
+  <h3>Card file</h3>
+  <p class="hint">The whole card, photo included. Whoever is putting the set together taps “Import card files” in Card Sheets; the card arrives ready to print and can still be edited.</p>
+  <div class="row" style="margin-top:8px"><button class="btn small dark" id="xcSendFile">Send the card file</button><button class="btn small ghost" id="xcSaveFile">Save it</button></div>
+  <h3>Finished picture</h3>
+  <p class="hint">The card exactly as it prints, as an image at print size. Good for showing people, or it can be added to a set as a Plain photo. It cannot be edited.</p>
+  <div class="row" style="margin-top:8px"><button class="btn small dark" id="xcSendPic">Send the picture</button><button class="btn small ghost" id="xcSavePic">Save it</button></div>
+  <p class="hint" style="margin-top:12px">Both hold the photo and every detail on the card, so send them only to the person who should have them.</p>
+</div>
+
 <!-- Change every card -->
 <div class="sheet" id="conv" role="dialog" aria-modal="true" aria-label="Change every card">
   <div class="grab"></div>
@@ -747,6 +766,7 @@ details>*:last-child{margin-bottom:12px}
 
 <input type="file" id="pickCsv" accept=".csv,text/csv,text/plain" class="visually-hidden" tabindex="-1">
 <input type="file" id="pickJson" accept=".json,application/json,text/plain" class="visually-hidden" tabindex="-1">
+<input type="file" id="pickCards" accept=".json,application/json,text/plain" multiple class="visually-hidden" tabindex="-1">
 <!-- Full-screen preview -->
 <div id="view" hidden role="dialog" aria-modal="true" aria-label="Full screen preview">
   <button id="vwClose" aria-label="Close full screen">✕</button>
@@ -2894,12 +2914,77 @@ $('#pickJson').onchange = async e => {
   const file = e.target.files[0]; if (!file) return;
   try {
     const o = JSON.parse(await file.text());
-    if (o && o.format === 'card-sheets-layout') await importLayout(o);
+    if (o && o.format === 'card-sheets-card') { const it = await importCard(o); save(); refreshLabels(); render(); closeSheets(); toast(`Card “${cardName(it) || 'card'}” imported`); }
+    else if (o && o.format === 'card-sheets-layout') await importLayout(o);
     else if (o && o.format === 'card-sheets-pack') importPack(o);
     else if (o && o.format === 'card-sheets-config') importConfig(o);
     else if (o && (o.format === 'card-sheets-frame' || o.fields || o.layers) && jsonWant !== 'layout') importFrame(o);
     else throw new Error(jsonWant === 'layout' ? 'That file is not a Card Sheets layout' : 'That file is not a Card Sheets frame or layout');
   } catch (err) { alert("Couldn't import that file.\n" + err.message); }
+};
+
+/* ───────── one card out, one card in ─────────
+   Each person builds their own card and sends it on; one person imports them all and prints the set. A card file is the card's settings, its photo
+   and, for a card on a frame of your own, the frame too. The finished picture is the same card drawn at print size (300 dpi). */
+const xc = { it: null };
+async function cardFile(it) {
+  const card = JSON.parse(JSON.stringify(it)), o = cardObj(card); delete card._st; card.copies = 1; card.seed = it.seed || it.id;
+  if (o && o.fromId) { o.from = evoFrom(cardObj(it)); delete o.fromId; }            // the earlier card stays behind, so its name travels as plain text
+  let r = await DB.get('blobs', it.id).catch(() => null);
+  if (!r && imgs.get(it.id)) { const b = await (await fetch(imgs.get(it.id).src)).blob(); r = { buf: await b.arrayBuffer(), type: b.type }; }
+  if (!r) throw new Error('no picture');
+  const st = styleOf(it), out = { format: 'card-sheets-card', version: 1, name: cardName(it), style: (styleList().find(x => x[0] === st) || [0, st])[1], saved: new Date().toISOString(), size: [CARD_W, S.set.h], card, image: { type: r.type || 'image/jpeg', data: b64(r.buf) } };
+  if (st.startsWith('c:')) out.frame = getFrame(it.fr.fid);
+  if (it.tt) out.pack = { title: S.set.tt.title, cats: S.set.tt.cats };                // what this card's numbers stand for
+  return new File([JSON.stringify(out)], `${safeName(cardName(it) || 'Card')}.card.json`, { type: 'application/json' });
+}
+async function cardPicture(it) {
+  const c = document.createElement('canvas'); c.width = Math.round(CARD_W / 25.4 * DPI); c.height = Math.round(S.set.h / 25.4 * DPI); drawCard(c.getContext('2d'), c.width, c.height, it, null, true);
+  const blob = await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode failed')), 'image/png')); c.width = c.height = 0;
+  return new File([blob], `${safeName(cardName(it) || 'Card')}.png`, { type: 'image/png' });
+}
+const canSend = f => { try { return !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) { return false; } };
+function keepFile(f) { const a = el('a'), url = URL.createObjectURL(f); a.href = url; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); }
+async function xcGo(make, send) {
+  const it = xc.it; if (!it || !S.items.includes(it)) return; toast('Preparing…', true);
+  try {
+    const f = await make(it); $('#toast').classList.remove('show');
+    if (send && canSend(f)) { try { await navigator.share({ files: [f] }); } catch (e) { if (!e || e.name !== 'AbortError') { keepFile(f); toast('The share sheet didn’t open, so the file was saved instead'); } } }
+    else { keepFile(f); toast(`Saved “${f.name}”`); }
+  } catch (e) { console.error(e); toast('Sorry, that could not be made'); }
+}
+$('#edExport').onclick = () => {
+  const it = ed.it; if (!it || ed.isBack) return; xc.it = it;
+  const c = $('#xcPrev'); c.width = CARD_W * 4; c.height = S.set.h * 4; c.style.aspectRatio = `${CARD_W}/${S.set.h}`; drawCard(c.getContext('2d'), c.width, c.height, it, 500);
+  const st = styleOf(it), probe = (() => { try { return new File(['{}'], 'a.card.json', { type: 'application/json' }); } catch (e) { return null; } })(), share = !!probe && canSend(probe);
+  $('#xcIntro').textContent = `${cardName(it) || 'This card'} · ${(styleList().find(x => x[0] === st) || [0, 'card'])[1]}. ` + (share ? 'Send opens Mail, Messages or AirDrop with the file attached.' : 'This browser cannot attach files to a message itself, so save the file and attach it yourself.');
+  $('#xcSendFile').hidden = $('#xcSendPic').hidden = !share; swapSheet('#xcard');
+};
+$('#xcSendFile').onclick = () => xcGo(cardFile, true); $('#xcSaveFile').onclick = () => xcGo(cardFile, false);
+$('#xcSendPic').onclick = () => xcGo(cardPicture, true); $('#xcSavePic').onclick = () => xcGo(cardPicture, false);
+$('#xcDone').onclick = () => { const it = xc.it; xc.it = null; if (it && S.items.includes(it)) { document.querySelectorAll('.sheet.open').forEach(x => x.classList.remove('open')); openEditor(it, false); } else done(); };
+async function importCard(o) {
+  if (!o || o.format !== 'card-sheets-card' || !o.card || typeof o.card !== 'object' || !o.image || !o.image.data) throw new Error('not a card file');
+  const src = JSON.parse(JSON.stringify(o.card)), it = Object.assign(blank({}), src, { id: uid(), copies: 1, seed: src.seed || src.id }); delete it._st;
+  if (o.frame && o.frame.id && !getFrame(o.frame.id)) { try { CFG.frames.push(normFrame(o.frame)); saveCfg(); } catch (e) {} }      // a frame you already have is left as it is
+  if (it.fr && (it.fr.kind === 'custom' ? !getFrame(it.fr.fid) : !FRAMES[it.fr.kind])) it.fr = null;                                 // a style this copy of the app lacks: the photo still arrives
+  if (it.tc && !TYPES[it.tc.type]) it.tc.type = Object.keys(TYPES)[0];
+  if (it.tt) {                                           // line the numbers up with this phone's pack by category name; unnamed ones keep their place
+    const mine = S.set.tt.cats, theirs = (o.pack && Array.isArray(o.pack.cats) ? o.pack.cats : []).map(x => String(x || '').trim().toLowerCase()), v = Array.isArray(it.tt.vals) ? it.tt.vals : [];
+    it.tt.vals = mine.map((n, j) => { const k = theirs.indexOf(String(n || '').trim().toLowerCase()); return String(n || '').trim() && k >= 0 ? v[k] : v[j]; });
+  }
+  const o2 = cardObj(it); if (o2) delete o2.fromId;
+  await keep(it.id, new Blob([unb64(o.image.data)], { type: o.image.type || 'image/jpeg' })); S.items.push(it); return it;
+}
+$('#importCards').onclick = () => { const i = $('#pickCards'); i.value = ''; i.click(); };
+$('#pickCards').onchange = async e => {
+  const list = [...e.target.files]; if (!list.length) return; let ok = 0, bad = 0; const names = [];
+  for (let i = 0; i < list.length; i++) {
+    toast(`Importing ${i + 1} of ${list.length}…`, true);
+    try { const it = await importCard(JSON.parse(await list[i].text())); ok++; names.push(cardName(it)); } catch (err) { bad++; }
+  }
+  save(); refreshLabels(); render();
+  toast(ok ? `${ok} card${ok === 1 ? '' : 's'} imported${bad ? ` · ${bad === 1 ? '1 file was not a card file' : bad + ' files were not card files'}` : ''}` : 'None of those were Card Sheets card files');
 };
 
 /* ───────── saved layouts ───────── */
