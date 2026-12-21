@@ -307,7 +307,7 @@ details>*:last-child{margin-bottom:12px}
 
   <section id="pages" aria-label="Sheets"></section>
   <button class="btn ghost" id="openBox">▣ Make a box for these cards</button>
-  <p class="foot">Photos stay on this device.<span>v1.37</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.38</span></p>
 </main>
 
 <div class="bar"><div>
@@ -2138,9 +2138,11 @@ const TITLE_ART = {                  // g: lettering top to bottom · o: inner o
 };
 const BUBBLES = { speech: 'Speech', thought: 'Thought', shout: 'Shout', whisper: 'Whisper', box: 'Caption box' };
 const STICKERS = ['😀', '😎', '😍', '🤪', '😴', '🥳', '👑', '⭐', '🔥', '💥', '❤️', '🎉', '🦖', '🚀', '⚽', '🏆'];
+const OVF = { skip: null, only: null };          // set for a moment by the full-screen view: leave one item out of a card, or draw that item alone
 function drawOverlays(c, W, H, it) {
   if (!Array.isArray(it.ov) || !it.ov.length) return; const h = begin(c, W, H);
   for (const o of it.ov) {
+    if (o === OVF.skip || (OVF.only && o !== OVF.only)) continue;
     const x = clamp(+o.x || 0, 0, 1) * 744, y = clamp(+o.y || 0, 0, 1) * h, z = clamp(+o.z || 1, .3, 3);
     c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     const fx = o.fh ? -1 : 1, fy = o.fv ? -1 : 1, bub = o.t === 'bubble';       // a speech bubble flips its shape (the tail changes side) but keeps its words readable
@@ -2429,9 +2431,9 @@ let toastT;
 function toast(msg, sticky) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); if (!sticky) toastT = setTimeout(() => t.classList.remove('show'), 1800); }
 
 /* ───────── full-screen preview: one card as large as the screen allows; step through the set or flip to its back ───────── */
-const vw = { i: 0, back: false, draw: null, backOnly: false };
+const vw = { i: 0, back: false, draw: null, backOnly: false, base: null, settle: 0 };
 function vwDraw() {
-  if ($('#view').hidden) return;
+  if ($('#view').hidden) return; clearTimeout(vw.settle);
   const dockH = $('#view').classList.contains('itemmode') ? $('#ovDock').offsetHeight + 74 : 150;      // with the controls open the card shrinks to sit above them
   const c = $('#vwCanvas'), ch = S.set.h, w = Math.max(120, Math.min(innerWidth - 24, (innerHeight - dockH) * CARD_W / ch)), it = S.items[vw.i], solo = !!vw.draw || vw.backOnly;
   c.style.width = w + 'px'; c.style.aspectRatio = `${CARD_W}/${ch}`; c.width = Math.min(1400, Math.round(w * (window.devicePixelRatio || 1))); c.height = Math.round(c.width * ch / CARD_W);
@@ -2449,6 +2451,33 @@ function vwClose() {
   if (ed.it && $('#edit').classList.contains('open')) edSync();                   // anything changed in full screen shows in the editor behind it
   if (!vw.draw && !vw.backOnly && ed.it && !ed.isBack && S.items[vw.i] && S.items[vw.i] !== ed.it) openEditor(S.items[vw.i], false);   // carry on editing the card you stopped at
 }
+/* Redrawing a whole print-size card for every finger movement is what made adjusting an item jerky. Instead the card without the picked item is drawn
+   once and kept; each frame is that picture plus the one item, at most once per screen refresh. A moment after the last change the card is drawn
+   properly again, which puts the item back in its true layer and under any special finish. */
+function vwBase() {
+  const it = S.items[vw.i], o = dk.where === 'vw' ? dkItem() : null, c = $('#vwCanvas'); if (!it || !o || !c.width) return null;
+  const key = `${it.id}|${c.width}x${c.height}`; if (vw.base && vw.base.key === key && vw.base.o === o) return vw.base;
+  const b = (vw.base && vw.base.cv) || document.createElement('canvas'); b.width = c.width; b.height = c.height;
+  OVF.skip = o; try { drawCard(b.getContext('2d'), b.width, b.height, it); } finally { OVF.skip = null; }
+  return (vw.base = { cv: b, key, o });
+}
+function vwSprite(B) {               // the picked item on its own, drawn once at the middle of a see-through canvas; while it is only being moved, moving that picture is all a frame costs
+  const o = B.o, c = $('#vwCanvas'), key = JSON.stringify(Object.assign({}, o, { x: 0, y: 0 })); if (B.spKey === key) return B.sp;
+  const sp = B.sp || document.createElement('canvas'); sp.width = c.width; sp.height = c.height; const x = sp.getContext('2d'), ox = o.x, oy = o.y;
+  o.x = .5; o.y = .5; OVF.only = o; try { drawOverlays(x, sp.width, sp.height, S.items[vw.i]); } finally { OVF.only = null; o.x = ox; o.y = oy; }
+  const W = sp.width, H = sp.height, cut = [x.getImageData(0, 0, W, 1), x.getImageData(0, H - 1, W, 1), x.getImageData(0, 0, 1, H), x.getImageData(W - 1, 0, 1, H)].some(d => { for (let i = 3; i < d.data.length; i += 4) if (d.data[i]) return true; return false; });
+  B.spKey = key; if (cut) { sp.width = sp.height = 0; B.sp = null; } else B.sp = sp; return B.sp;      // an item too big to fit whole is simply drawn afresh each frame instead
+}
+function vwFast(moving) {
+  const B = $('#view').hidden ? null : vwBase(); if (!B) return vwDraw(); const c = $('#vwCanvas'), x = c.getContext('2d'), sp = moving ? vwSprite(B) : null;
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.drawImage(B.cv, 0, 0);
+  if (sp) x.drawImage(sp, Math.round((B.o.x - .5) * c.width), Math.round((B.o.y - .5) * c.height));
+  else { OVF.only = B.o; try { drawOverlays(x, c.width, c.height, S.items[vw.i]); } finally { OVF.only = null; } }
+  clearTimeout(vw.settle); vw.settle = setTimeout(() => { if (!$('#view').hidden) vwDraw(); }, 400);
+}
+let vwRaf = 0, vwMoving = false;
+const vwFastSoon = moving => { vwMoving = !!moving; if (!vwRaf) vwRaf = requestAnimationFrame(() => { vwRaf = 0; vwFast(vwMoving); }); };
+const vwDropBase = () => { clearTimeout(vw.settle); if (vw.base) { vw.base.cv.width = vw.base.cv.height = 0; if (vw.base.sp) vw.base.sp.width = vw.base.sp.height = 0; vw.base = null; } };
 const vwStep = d => { const n = S.items.length; if (n > 1 && !vw.draw && !vw.backOnly) { dkHide(); $('#vwAdd').hidden = true; vw.i = (vw.i + d + n) % n; vw.back = false; vwDraw(); } };
 $('#vwClose').onclick = vwClose; $('#vwPrev').onclick = () => vwStep(-1); $('#vwNext').onclick = () => vwStep(1);
 $('#vwFlip').onclick = () => { dkHide(); vw.back = !vw.back; vwDraw(); };
@@ -2469,11 +2498,11 @@ $('#vwAdd').onclick = e => {
   });
   c.addEventListener('pointermove', e => {
     if (!last) return; if (!moved && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 6) { moved = true; if (dk.where === 'vw' && dkItem()) dkSnap(); } if (!moved) return;
-    const o = dk.where === 'vw' ? dkItem() : null; if (o) { o.x = clamp((+o.x || 0) + (e.clientX - last[0]) / c.clientWidth, 0, 1); o.y = clamp((+o.y || 0) + (e.clientY - last[1]) / c.clientHeight, 0, 1); vwDraw(); }
+    const o = dk.where === 'vw' ? dkItem() : null; if (o) { o.x = clamp((+o.x || 0) + (e.clientX - last[0]) / c.clientWidth, 0, 1); o.y = clamp((+o.y || 0) + (e.clientY - last[1]) / c.clientHeight, 0, 1); vwFastSoon(true); }
     last = [e.clientX, e.clientY];
   });
   const end = e => {
-    if (!last) return; last = null; const it = live(); if (moved) { save(); dkUndoUI(); return; }
+    if (!last) return; last = null; const it = live(); if (moved) { save(); dkUndoUI(); vwDraw(); return; }
     if (e.type !== 'pointerup' || !it) return;
     const hit = ovHit(it, c, e, .2); if (hit >= 0 && !(dk.where === 'vw' && dk.i === hit && dkItem())) dkOpenVw(hit);
   };
@@ -2623,7 +2652,7 @@ const DK_PROPS = {
 };
 const dk = { prop: 'size', it: null, i: null, where: 'ed' };      // where: 'ed' = the card editor, 'vw' = the full-screen view
 const dkItem = () => dk.it && dk.i != null && Array.isArray(dk.it.ov) ? dk.it.ov[dk.i] : null;
-const dkDraw = () => { if (dk.where === 'vw') vwDraw(); else edDraw(); };
+const dkDraw = quick => { if (dk.where !== 'vw') edDraw(); else if (quick) vwFastSoon(); else vwDraw(); };
 const dkHist = new WeakMap();        // item → its earlier states, newest last; each item keeps its own, for as long as the app stays open
 function dkSnap() {                  // call just before changing the picked item
   const o = dkItem(); if (!o) return; const h = dkHist.get(o) || [], j = JSON.stringify(o); if (h[h.length - 1] !== j) { h.push(j); if (h.length > 40) h.shift(); dkHist.set(o, h); } dkUndoUI();
@@ -2635,7 +2664,8 @@ function dkUndo() {
 }
 function ovHit(it, c, e, rad) {      // which item, if any, is under the pointer
   if (!it || !Array.isArray(it.ov) || !it.ov.length) return -1; const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, asp = r.height / r.width;
-  const hit = it.ov.map((o, i) => [Math.hypot((+o.x || 0) - x, ((+o.y || 0) - y) * asp) / clamp(+o.z || 1, .6, 2), i]).sort((a, b) => a[0] - b[0] || b[1] - a[1])[0]; return hit && hit[0] < rad ? hit[1] : -1;
+  const near = it.ov.map((o, i) => [Math.hypot((+o.x || 0) - x, ((+o.y || 0) - y) * asp) / clamp(+o.z || 1, .6, 2), i]).filter(q => q[0] < rad).sort((a, b) => a[0] - b[0]); if (!near.length) return -1;
+  return Math.max(...near.filter(q => q[0] - near[0][0] < .05).map(q => q[1]));      // where items sit on top of each other (a title on its burst), the one in front is the one you get
 }
 function dkSync() {
   const o = dkItem(); if (!o) return; if (DK_PROPS[dk.prop].only && DK_PROPS[dk.prop].only !== o.t) dk.prop = 'size';
@@ -2652,9 +2682,10 @@ function dkOpen(i) {                 // pick an item: the sheet goes to its top 
   if (!ed.it || !ed.it.ov || !ed.it.ov[i]) return; Object.assign(dk, { it: ed.it, i, where: 'ed' }); ed.ov = i; const sh = $('#edit'); sh.classList.add('itemmode'); sh.scrollTop = 0; $('#ovDock').hidden = false; dkSync(); ovList(); dkDraw();
 }
 function dkOpenVw(i) {               // the same controls over the full-screen view
-  const it = S.items[vw.i]; if (!it || !Array.isArray(it.ov) || !it.ov[i]) return; Object.assign(dk, { it, i, where: 'vw' }); $('#ovDock').hidden = false; $('#view').classList.add('itemmode'); $('#vwAdd').hidden = true; dkSync(); vwDraw();
+  const it = S.items[vw.i]; if (!it || !Array.isArray(it.ov) || !it.ov[i]) return; vwDropBase(); Object.assign(dk, { it, i, where: 'vw' }); $('#ovDock').hidden = false; $('#view').classList.add('itemmode'); $('#vwAdd').hidden = true; dkSync(); vwDraw();
+  setTimeout(() => { if (dk.where === 'vw' && dkItem() && !$('#view').hidden) vwBase(); }, 40);
 }
-function dkHide() { const d = $('#ovDock'); if (d.hidden) return false; d.hidden = true; $('#edit').classList.remove('itemmode'); $('#view').classList.remove('itemmode'); ed.ov = null; dk.it = null; dk.i = null; return true; }
+function dkHide() { const d = $('#ovDock'); if (d.hidden) return false; vwDropBase(); d.hidden = true; $('#edit').classList.remove('itemmode'); $('#view').classList.remove('itemmode'); ed.ov = null; dk.it = null; dk.i = null; return true; }
 function dkClose() { const where = dk.where; if (!dkHide()) return; if (where === 'vw') return vwDraw(); ovList(); edDraw(); $('#edOv').open = true; $('#edOv').scrollIntoView({ block: 'center' }); }
 {
   $('#dkDel').innerHTML = dkSvg('del'); $('#dkDone').innerHTML = dkSvg('ok'); $('#dkMid').innerHTML = dkSvg('mid'); $('#dkFh').innerHTML = dkSvg('flip'); $('#dkFv').innerHTML = dkSvg('flipv'); $('#dkUndo').innerHTML = dkSvg('undo'); $('#dkUndo').onclick = dkUndo;
@@ -2662,10 +2693,11 @@ function dkClose() { const where = dk.where; if (!dkHide()) return; if (where ==
   const put = fn => { const o = dkItem(); if (!o) return; dkSnap(); fn(o); save(); dkSync(); dkDraw(); };
   for (const id of ['#dkRange', '#dkText', '#dkCol']) for (const ev of id === '#dkText' ? ['focus'] : ['pointerdown', 'focus', 'keydown']) $(id).addEventListener(ev, dkSnap);      // one undo step per slide, per stretch of typing, per colour pick
   $('#dkTabs').onclick = e => { const b = e.target.closest('button'); if (b) { dk.prop = b.dataset.p; dkSync(); } };
-  $('#dkText').oninput = e => { const o = dkItem(); if (o) { o.s = e.target.value; save(); dkDraw(); dkUndoUI(); } };
+  $('#dkText').oninput = e => { const o = dkItem(); if (o) { o.s = e.target.value; save(); dkDraw(true); dkUndoUI(); } };
   $('#dkStyle').onchange = e => put(o => { if (o.t === 'bubble') o.bs = e.target.value; else o.st = e.target.value; });
-  $('#dkCol').oninput = e => { const o = dkItem(); if (o) { o.c = e.target.value; save(); dkDraw(); dkUndoUI(); } };
-  $('#dkRange').oninput = e => { const o = dkItem(), P = DK_PROPS[dk.prop]; if (o && P.set) { P.set(o, +e.target.value); $('#dkVal').textContent = e.target.value; save(); dkDraw(); dkUndoUI(); } };
+  $('#dkCol').oninput = e => { const o = dkItem(); if (o) { o.c = e.target.value; save(); dkDraw(true); dkUndoUI(); } };
+  $('#dkRange').oninput = e => { const o = dkItem(), P = DK_PROPS[dk.prop]; if (o && P.set) { P.set(o, +e.target.value); $('#dkVal').textContent = e.target.value; dkDraw(true); dkUndoUI(); } };
+  $('#dkRange').onchange = () => { save(); dkDraw(); };      // saved once when the slide ends, not on every step
   const step = d => put(o => { const P = DK_PROPS[dk.prop]; if (P.set) P.set(o, clamp(Math.round((P.get(o) + d * P.step) / P.step) * P.step, P.lo, P.hi)); });
   $('#dkMinus').onclick = () => step(-1); $('#dkPlus').onclick = () => step(1);
   $('#dkVal').onclick = () => put(o => { const P = DK_PROPS[dk.prop]; if (P.set) P.set(o, P.def); });
