@@ -289,7 +289,7 @@ details>*:last-child{margin-bottom:12px}
 
   <section id="pages" aria-label="Sheets"></section>
   <button class="btn ghost" id="openBox">▣ Make a box for these cards</button>
-  <p class="foot">Photos stay on this device.<span>v1.26</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.28</span></p>
 </main>
 
 <div class="bar"><div>
@@ -354,7 +354,7 @@ details>*:last-child{margin-bottom:12px}
     <div class="row" style="margin-top:4px"><button class="btn small ghost" id="ovText">＋ Text</button><button class="btn small ghost" id="ovBubble">＋ Speech bubble</button><button class="btn small ghost" id="ovTitle">＋ Title art</button><button class="btn small ghost" id="ovBurst">＋ Burst</button></div>
     <div class="emo" id="ovEmo"></div>
     <div id="ovList"></div>
-    <p class="hint">Tap ✥ on an item, then drag it on the preview. Tap ✥ again to go back to moving the photo.</p>
+    <p class="hint">The first slider is size; Turn rotates the item. Tap ✥ on an item, then drag it on the preview. Tap ✥ again to go back to moving the photo.</p>
   </details>
 
   <div id="edFinBlock" style="margin-top:14px">
@@ -644,6 +644,7 @@ details>*:last-child{margin-bottom:12px}
   <p class="hint" id="bxInfo" style="margin-top:10px"></p>
   <h3>Cut and fold lines</h3>
   <div class="chips" id="bxLines" style="margin:0"></div>
+  <label class="switch"><input type="checkbox" id="bxFolds"><span>Print the fold lines</span></label>
   <p class="hint" id="bxLinesHint" style="margin:6px 0 0"></p>
   <button class="btn small ghost" id="bxFlip" style="margin-top:8px"></button>
   <h3>Design ideas</h3>
@@ -2015,6 +2016,7 @@ function drawOverlays(c, W, H, it) {
   for (const o of it.ov) {
     const x = clamp(+o.x || 0, 0, 1) * 744, y = clamp(+o.y || 0, 0, 1) * h, z = clamp(+o.z || 1, .3, 3);
     c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    if (+o.r && o.t !== 'title' && o.t !== 'burst') { c.translate(x, y); c.rotate(clamp(+o.r, -180, 180) * Math.PI / 180); c.translate(-x, -y); }      // text, stickers and speech bubbles turn about their own centre
     if (o.t === 'sticker') { c.font = `${110 * z}px ${EMOJI}`; c.fillText(o.s || '⭐', x, y); }
     else if (o.t === 'burst') {                           // a comic starburst to sit behind a word
       const r = 150 * z, R = rngOf(hashOf(o.s || 'b') + 7), k = isHex(o.c) ? o.c : '#ffd400'; c.translate(x, y); c.rotate((+o.r || 0) * Math.PI / 180); c.beginPath();
@@ -2371,10 +2373,10 @@ function ovList() {
     col.type = 'color'; col.value = o.c || '#ffffff'; col.dataset.i = i; col.dataset.f = 'c'; col.setAttribute('aria-label', 'Colour'); if (!(o.t === 'text' || o.t === 'burst' || (o.t === 'title' && o.st === 'own'))) col.style.visibility = 'hidden'; if (o.t === 'burst') { tx.value = 'Burst'; tx.disabled = true; }
     del.dataset.del = i; del.setAttribute('aria-label', 'Remove'); z.type = 'range'; z.min = 30; z.max = 300; z.value = Math.round((o.z || 1) * 100); z.dataset.i = i; z.dataset.f = 'z'; z.setAttribute('aria-label', 'Size');
     row.append(mv, tx, col, del, z);
-    if (o.t === 'title' || o.t === 'burst') {
+    {
       const rng = (f, label, lo, hi) => { const w = el('label', 'lbl'), r = el('input'); w.style.gridColumn = '1/-1'; r.type = 'range'; r.min = lo; r.max = hi; r.step = 1; r.value = +o[f] || 0; r.dataset.i = i; r.dataset.f = f; w.append(document.createTextNode(label), r); return w; };
       if (o.t === 'title') { const sel = el('select', 'field'); sel.style.gridColumn = '1/-1'; sel.dataset.i = i; sel.dataset.f = 'st'; sel.setAttribute('aria-label', 'Lettering style'); for (const [k, v] of Object.entries(TITLE_ART)) { const op = el('option', null, v.n); op.value = k; op.selected = k === (o.st || 'gold'); sel.append(op); } row.append(sel, rng('a', 'Curve', -100, 100)); }
-      row.append(rng('r', 'Tilt', -45, 45));
+      row.append(rng('r', 'Turn', -60, 60));
     }
     box.append(row);
   });
@@ -2728,8 +2730,8 @@ function showPDF(blob, nPages, duplex, box) {
   const tips = $('#tips'); tips.textContent = '';
   const tip = (b, rest) => { const li = el('li'); li.append(el('b', null, b), document.createTextNode(rest)); tips.append(li); };
   tip('Print at 100%', ' (“Actual size”, not “Fit to page”).');
-  if (box && nPages > 1) { tip('Use card,', ' around 200 to 300 gsm.'); tip('Print double-sided, flip on the long edge.', ' Page 1 is the outside, page 2 has the cut and fold lines.'); tip('Work from the lined side:', ' cut the solid lines, then score and fold the dashed ones towards you so the lines end up inside.'); tip('Glue the tab', ' on its printed side and press it inside the far side panel.'); return openSheet('#done'); }
-  if (box) { tip('Use card,', ' around 200 to 300 gsm, single-sided.'); tip('Cut the solid lines,', ' then score and fold the dashed ones with the print on the outside.'); tip('Glue the white tab', ' inside the far side panel. Tuck the bottom in first.'); return openSheet('#done'); }
+  if (box && nPages > 1) { tip('Use card,', ' around 200 to 300 gsm.'); tip('Print double-sided, flip on the long edge.', ' Page 1 is the outside, page 2 has the cut and fold lines.'); tip('Work from the lined side:', boxSet().folds === false ? ' cut the solid lines, then fold from corner to corner of the outline, towards you.' : ' cut the solid lines, then score and fold the dashed ones towards you so the lines end up inside.'); tip('Glue the tab', ' on its printed side and press it inside the far side panel.'); return openSheet('#done'); }
+  if (box) { tip('Use card,', ' around 200 to 300 gsm, single-sided.'); tip('Cut the solid lines,', boxSet().folds === false ? ' then fold from corner to corner of the outline with the print on the outside.' : ' then score and fold the dashed ones with the print on the outside.'); tip('Glue the white tab', ' inside the far side panel. Tuck the bottom in first.'); return openSheet('#done'); }
   if (duplex && (nudgeNow().x || nudgeNow().y)) tip('Backs nudged', ` ${nudgeText()}. Change it in Setup under Printer alignment.`);
   if (duplex) { tip('Double-sided, flip on long edge.', ' Odd pages are fronts, even pages are backs.'); tip('No duplex?', ' Print single-sided and glue each front to the page after it.'); }
   tip('Cut along the crop marks', ' — cards share edges, so one cut separates two.');
@@ -3247,7 +3249,7 @@ $('#bdPhoto').onclick = () => { done(); pickOne('back'); };
 $('#bdRemove').onclick = () => { const D = S.back && S.back.design; if (D && D.logo) drop(D.logo); S.back = null; save(); done(); };
 
 /* ───────── card box: a tuck-box net sized to the cards, on one A4 sheet of card ───────── */
-const BOX0 = { n: 0, t: .3, depth: 0, title: '', lines: 'out', words: true, front: 'auto', frontCard: '', back: 'title', backCard: '', side: 'words', sideCard: '', lid: 'words', lidCard: '', base: 'words', baseCard: '', bg: 'plain', bgCard: '', imgs: {}, c1: '#2a5bd7', c2: '#101b3f', ink: '#ffd34d' };
+const BOX0 = { n: 0, t: .3, depth: 0, title: '', lines: 'out', folds: true, words: true, front: 'auto', frontCard: '', back: 'title', backCard: '', side: 'words', sideCard: '', lid: 'words', lidCard: '', base: 'words', baseCard: '', bg: 'plain', bgCard: '', imgs: {}, c1: '#2a5bd7', c2: '#101b3f', ink: '#ffd34d' };
 function boxSet() {                 // the box settings, completed in place so anything holding on to them stays current
   const B = S.set.box && typeof S.set.box === 'object' ? S.set.box : (S.set.box = {});
   if ('sides' in B) { if (B.sides === false) B.side = B.lid = B.base = 'none'; delete B.sides; }      // older setting: one switch for sides, lid and base
@@ -3351,12 +3353,14 @@ function drawBox(c, PW, PH, lite, view) {  // everything below is in millimetres
       c.beginPath(); for (const x of [xA, xB, xC, xD]) { c.moveTo(x, yT); c.lineTo(x, yB); } for (const y of [yT, yT - D, yB, yB + D]) { c.moveTo(xA, y); c.lineTo(xB, y); } for (const [a, b] of [[xB, xC], [xD, xE]]) for (const y of [yT, yB]) { c.moveTo(a, y); c.lineTo(b, y); }
       if (wrap) { const t = 6 * (xA - xf) / g; c.moveTo(xf, yT + t); c.lineTo(xf, yB - t); } c.stroke();
     };
-    c.lineWidth = .3; c.setLineDash([1.5, 1.5]); c.strokeStyle = '#111'; c.lineDashOffset = 0; folds(); if (mode === 'both') { c.strokeStyle = '#fff'; c.lineDashOffset = 1.5; folds(); } c.setLineDash([]); c.lineDashOffset = 0;
+    if (B.folds !== false) { c.lineWidth = .3; c.setLineDash([1.5, 1.5]); c.strokeStyle = '#111'; c.lineDashOffset = 0; folds(); if (mode === 'both') { c.strokeStyle = '#fff'; c.lineDashOffset = 1.5; folds(); } c.setLineDash([]); c.lineDashOffset = 0; }
+    else if (wrap) { const t = 6 * (xA - xf) / g; c.lineWidth = .3; c.strokeStyle = '#111'; c.beginPath(); c.moveTo(xf, yT + t); c.lineTo(xf, yT + t + 2.5); c.moveTo(xf, yB - t); c.lineTo(xf, yB - t - 2.5); c.stroke(); }      // no fold lines: the tab's own fold has no corner to show it, so it keeps two small ticks
   }
   c.restore();                                           // back to plain page millimetres: the notes are never mirrored or turned
-  const notes = mode === 'both' ? ['Solid line: cut.   Dashed line: score, then fold with the print outside.', `Glue the white tab inside the far side panel${wrap ? ', folding it at its own dashed line so the rest goes under the front' : ''}.`]
+  const noF = B.folds === false, tabF = noF ? 'between its two small marks' : 'at its own dashed line';
+  const notes = mode === 'both' ? [noF ? 'Solid line: cut.   Fold from corner to corner of the outline, with the print outside.' : 'Solid line: cut.   Dashed line: score, then fold with the print outside.', `Glue the white tab inside the far side panel${wrap ? `, folding it ${tabF} so the rest goes under the front` : ''}.`]
     : mode === 'art' ? ['Outside of the box. Print the next page on the back of this sheet: double-sided, flip on the long edge.', 'The cut and fold lines are on the other side.']
-    : ['Inside of the box. Solid line: cut.   Dashed line: score, then fold towards you, so these lines end up inside.', `Glue goes on the printed side of the tab${wrap ? '; fold the tab at its own dashed line so the rest goes under the front' : ''}.`];
+    : [noF ? 'Inside of the box. Solid line: cut.   Fold from corner to corner of the outline, towards you.' : 'Inside of the box. Solid line: cut.   Dashed line: score, then fold towards you, so these lines end up inside.', `Glue goes on the printed side of the tab${wrap ? `; fold the tab ${tabF} so the rest goes under the front` : ''}.`];
   notes.push(`Holds ${d.n} card${d.n === 1 ? '' : 's'}  ·  inside ${W} × ${H} × ${D} mm  ·  print at 100% on card`);
   c.fillStyle = '#444'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.font = `500 3.1px ${TF}`; notes.forEach((t, i) => c.fillText(t, 12, PAGE_H - 9 - (notes.length - 1 - i) * 4.6, PAGE_W - 24));
   c.restore();
@@ -3369,7 +3373,8 @@ function bxDraw() {
     const two = boxSet().lines === 'in'; try { drawBox(c.getContext('2d'), c.width, c.height, true, two ? (bx.inside ? 'lines' : 'art') : 'both'); } catch (e) { console.error(e); } if (pin.bx) pin.bx();
     $('#bxFlip').hidden = !two; $('#bxFlip').textContent = bx.inside ? 'Show the outside page' : 'Show the inside page';
     $('#bxLinesHint').textContent = two ? 'Two pages, printed double-sided: artwork on one side, lines on the other. The artwork runs a little past every edge, because the two sides of a sheet rarely line up exactly.' : 'One page, with the lines printed over the artwork.';
-    document.querySelectorAll('#bxLines button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (two ? 'in' : 'out'))));
+    document.querySelectorAll('#bxLines button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (two ? 'in' : 'out')))); $('#bxFolds').checked = boxSet().folds !== false;
+    if (boxSet().folds === false) $('#bxLinesHint').textContent += ' No fold lines: only the cut outline prints, and every fold runs between two of its corners.';
     $('#bxInfo').textContent = `Holds ${d.n} card${d.n === 1 ? '' : 's'}. Inside ${d.W} × ${d.H} × ${d.D} mm.` + (d.land ? ' Printed sideways on the sheet to fit.' : '') + (d.tooDeep ? ` That many won't fit one A4 box: this is the deepest that fits and holds about ${d.holds}, so split the set across two boxes.` : '');
   });
 }
@@ -3422,7 +3427,7 @@ function hueOf(im) {                 // the picture's leading colour, weighted t
 }
 const inkFor = h => Math.abs(h - .13) < .1 ? '#ffffff' : '#ffd34d';       // gold lettering, unless the box itself is yellow
 function boxIdeas() {
-  const B = boxSet(), keep = { n: B.n, t: B.t, depth: B.depth, title: B.title, lines: B.lines, imgs: B.imgs }, cards = S.items, any = k => cards.length ? cards[(rnd(cards.length) + k) % cards.length].id : '';
+  const B = boxSet(), keep = { n: B.n, t: B.t, depth: B.depth, title: B.title, lines: B.lines, folds: B.folds, imgs: B.imgs }, cards = S.items, any = k => cards.length ? cards[(rnd(cards.length) + k) % cards.length].id : '';
   const base = hasBack() ? 'back' : cards.length ? 'card' : 'title', src = hasBack() && !S.back.design ? imgs.get(S.back.id) : cards[0] && imgs.get(cards[0].id);
   const A = src ? hueOf(src) : { h: Math.random(), s: .6 }, C = cards.length ? hueOf(imgs.get(cards[rnd(cards.length)].id)) : { h: (A.h + .33) % 1, s: .6 };
   const pal = (h, s2) => ({ c1: hslHex(h, clamp(s2 + .15, .45, .8), .46), c2: hslHex(h, clamp(s2 + .2, .45, .85), .15), ink: inkFor(h) }), opp = (A.h + .5) % 1;
@@ -3456,6 +3461,7 @@ const bxEdit = (fn, sync) => { fn(boxSet()); save(); if (sync) bxSync(); else bx
 $('#openBox').onclick = () => { bxSync(); bxGallery(); $('#box').scrollTop = 0; openSheet('#box'); };
 $('#bxLines').onclick = e => { const b = e.target.closest('button'); if (b) { bx.inside = false; bxEdit(B => { B.lines = b.dataset.v; }); } };
 $('#bxFlip').onclick = () => { bx.inside = !bx.inside; bxDraw(); };
+$('#bxFolds').onchange = e => bxEdit(B => { B.folds = e.target.checked; });
 $('#bxN').oninput = e => bxEdit(B => { B.n = Math.max(0, parseInt(e.target.value, 10) || 0); });
 $('#bxD').oninput = e => bxEdit(B => { B.depth = Math.max(0, parseFloat(e.target.value) || 0); });
 $('#bxT').onclick = e => { const b = e.target.closest('button'); if (b) bxEdit(B => { B.t = +b.dataset.v; }, true); };
