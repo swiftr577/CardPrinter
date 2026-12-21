@@ -144,6 +144,22 @@ select.field{appearance:none;-webkit-appearance:none}
 .ovrow .field{min-height:44px;padding:6px 8px}
 .ovrow button[aria-pressed="true"]{background:var(--acc)}
 .ovrow input[type=range]{grid-column:1/-1;height:26px}
+.ovrow.slim{grid-template-columns:44px 1fr 44px}.ovrow.slim span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.ovrow.slim small{color:var(--soft);font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.04em;margin-right:6px}
+#vwCanvas{touch-action:none}#vwAdd{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:0 10px}#vwAdd[hidden]{display:none}#vwAdd button{border:0;border-radius:12px;background:#fff;color:#14201d;font-weight:700;min-height:40px;padding:0 12px}
+#view.itemmode{justify-content:flex-start;padding-top:58px}#view.itemmode #vwBar{display:none}
+#ovDock{z-index:45}
+.dkb{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:#ebe5d3;display:grid;place-items:center;color:var(--ink);padding:0;font-size:20px;font-weight:800}
+.dkb svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.dkb[aria-pressed="true"]{background:var(--ink);color:#fff}.dkb.ok{background:var(--ink);color:var(--paper)}.dkb.del{color:var(--danger)}
+#ovDock{position:fixed;left:0;right:0;bottom:0;background:var(--paper);border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.35);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;max-width:560px;margin:0 auto}
+#ovDock[hidden]{display:none}
+.dk1,.dk2,.dk3{display:flex;gap:6px;align-items:center}
+.dk1 .field{flex:1;min-width:0;min-height:44px;padding:6px 10px}.dk1 select.field{flex:0 0 104px}.dk1 input[type=color]{flex:none;width:44px;height:44px;border:2px solid #cfc8b4;border-radius:12px;padding:2px;background:#fff}
+.dk2 .dkb{flex:1;width:auto}
+.dk3 input[type=range]{flex:1;min-width:0;height:44px}.dk3 output{flex:none;min-width:50px;height:44px;border-radius:12px;background:#fff;border:2px solid #cfc8b4;display:grid;place-items:center;font-weight:800;font-variant-numeric:tabular-nums}
+#edit.itemmode{overflow:hidden;height:93vh}
+#edit.itemmode .edctl,#edit.itemmode .shd .mini{display:none}#edit.itemmode .edtop{justify-content:center}
+#edit.itemmode #edCanvas{width:auto;max-width:none;height:min(calc(100vh - 318px),calc((100vw - 36px)*var(--ar,1.4)));height:min(calc(100dvh - 318px),calc((100vw - 36px)*var(--ar,1.4)))}
 .ffg{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-top:6px}.ffg .ff{min-width:0}
 .emo{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:8px 0}
 .emo button{border:0;background:#ebe5d3;border-radius:10px;height:40px;font-size:20px;padding:0}
@@ -291,7 +307,7 @@ details>*:last-child{margin-bottom:12px}
 
   <section id="pages" aria-label="Sheets"></section>
   <button class="btn ghost" id="openBox">▣ Make a box for these cards</button>
-  <p class="foot">Photos stay on this device.<span>v1.34</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.35</span></p>
 </main>
 
 <div class="bar"><div>
@@ -356,7 +372,7 @@ details>*:last-child{margin-bottom:12px}
     <div class="row" style="margin-top:4px"><button class="btn small ghost" id="ovText">＋ Text</button><button class="btn small ghost" id="ovBubble">＋ Speech bubble</button><button class="btn small ghost" id="ovTitle">＋ Title art</button><button class="btn small ghost" id="ovBurst">＋ Burst</button></div>
     <div class="emo" id="ovEmo"></div>
     <div id="ovList"></div>
-    <p class="hint">The first slider is size; Turn rotates the item. Tap ✥ on an item, then drag it on the preview. Tap ✥ again to go back to moving the photo.</p>
+    <p class="hint">Tap an item on the preview, or its ✎ here, to move and shape it. The controls float at the bottom so the preview stays in view.</p>
   </details>
 
   <div id="edFinBlock" style="margin-top:14px">
@@ -632,6 +648,20 @@ details>*:last-child{margin-bottom:12px}
   <div class="row end"><button class="btn small ghost" id="bdPhoto">Use a photo instead</button><button class="btn small danger" id="bdRemove">Remove backing</button></div>
 </div>
 
+<!-- Floating controls for the item picked on a card: they sit at the bottom so the big preview stays in view -->
+<div id="ovDock" hidden role="group" aria-label="Item controls">
+  <div class="dk1">
+    <input class="field" id="dkText" maxlength="60" autocomplete="off" aria-label="Wording">
+    <select class="field" id="dkStyle" aria-label="Lettering style"></select>
+    <input type="color" id="dkCol" aria-label="Colour">
+    <button class="dkb del" id="dkDel" aria-label="Remove this item" title="Remove"></button>
+    <button class="dkb ok" id="dkDone" aria-label="Done" title="Done"></button>
+  </div>
+  <div class="dk2" id="dkTabs" role="group" aria-label="What to adjust"></div>
+  <div class="dk3" id="dkSlide"><button class="dkb" id="dkMinus" aria-label="Less">−</button><input type="range" id="dkRange" step="1" aria-label="Amount"><button class="dkb" id="dkPlus" aria-label="More">＋</button><output id="dkVal" title="Tap to reset"></output></div>
+  <div class="dk3" id="dkMove" hidden><button class="dkb" data-n="-1,0" aria-label="Nudge left">←</button><button class="dkb" data-n="0,-1" aria-label="Nudge up">↑</button><button class="dkb" data-n="0,1" aria-label="Nudge down">↓</button><button class="dkb" data-n="1,0" aria-label="Nudge right">→</button><button class="dkb" id="dkMid" aria-label="Centre left to right" title="Centre" style="flex:1;width:auto"></button></div>
+</div>
+
 <!-- Export one card -->
 <div class="sheet" id="xcard" role="dialog" aria-modal="true" aria-label="Export this card">
   <div class="grab"></div>
@@ -771,7 +801,8 @@ details>*:last-child{margin-bottom:12px}
 <div id="view" hidden role="dialog" aria-modal="true" aria-label="Full screen preview">
   <button id="vwClose" aria-label="Close full screen">✕</button>
   <canvas id="vwCanvas" aria-label="Card preview"></canvas>
-  <div id="vwBar"><button id="vwPrev" aria-label="Previous card">◀</button><button id="vwFlip">Show back</button><span id="vwPos"></span><button id="vwNext" aria-label="Next card">▶</button></div>
+  <div id="vwAdd" hidden role="group" aria-label="Add to this card"><button data-t="text">＋ Text</button><button data-t="bubble">＋ Speech</button><button data-t="title">＋ Title art</button><button data-t="burst">＋ Burst</button></div>
+  <div id="vwBar"><button id="vwPrev" aria-label="Previous card">◀</button><button id="vwFlip">Show back</button><button id="vwPlus" aria-label="Add text or title art to this card">＋</button><span id="vwPos"></span><button id="vwNext" aria-label="Next card">▶</button></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <div id="printRoot" aria-hidden="true"></div>
@@ -2357,11 +2388,11 @@ $('#marks').onchange = e => { S.set.marks = e.target.checked; save(); render(); 
 
 /* ───────── sheets ───────── */
 function openSheet(id) { $(id).classList.add('open'); $('#scrim').classList.add('open'); document.body.classList.add('lock'); }
-function closeSheets() { document.querySelectorAll('.sheet.open').forEach(s => s.classList.remove('open')); $('#scrim').classList.remove('open'); document.body.classList.remove('lock'); ed.it = null; }
+function closeSheets() { dkHide(); document.querySelectorAll('.sheet.open').forEach(s => s.classList.remove('open')); $('#scrim').classList.remove('open'); document.body.classList.remove('lock'); ed.it = null; }
 function done() { closeSheets(); refreshLabels(); render(); }
 $('#scrim').onclick = done;
 document.querySelectorAll('[data-done]').forEach(b => { b.onclick = done; });
-function swapSheet(id) { document.querySelectorAll('.sheet.open').forEach(x => x.classList.remove('open')); openSheet(id); }
+function swapSheet(id) { dkHide(); document.querySelectorAll('.sheet.open').forEach(x => x.classList.remove('open')); openSheet(id); }
 let toastT;
 function toast(msg, sticky) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); if (!sticky) toastT = setTimeout(() => t.classList.remove('show'), 1800); }
 
@@ -2369,26 +2400,54 @@ function toast(msg, sticky) { const t = $('#toast'); t.textContent = msg; t.clas
 const vw = { i: 0, back: false, draw: null, backOnly: false };
 function vwDraw() {
   if ($('#view').hidden) return;
-  const c = $('#vwCanvas'), ch = S.set.h, w = Math.max(120, Math.min(innerWidth - 24, (innerHeight - 150) * CARD_W / ch)), it = S.items[vw.i], solo = !!vw.draw || vw.backOnly;
+  const dockH = $('#view').classList.contains('itemmode') ? $('#ovDock').offsetHeight + 74 : 150;      // with the controls open the card shrinks to sit above them
+  const c = $('#vwCanvas'), ch = S.set.h, w = Math.max(120, Math.min(innerWidth - 24, (innerHeight - dockH) * CARD_W / ch)), it = S.items[vw.i], solo = !!vw.draw || vw.backOnly;
   c.style.width = w + 'px'; c.style.aspectRatio = `${CARD_W}/${ch}`; c.width = Math.min(1400, Math.round(w * (window.devicePixelRatio || 1))); c.height = Math.round(c.width * ch / CARD_W);
   const x = c.getContext('2d');
   if (vw.draw) vw.draw(x, c.width, c.height);
   else if (hasBack() && (vw.backOnly || vw.back)) drawBackFin(x, c.width, c.height, vw.backOnly || !it ? 'none' : backFinOf(it));
   else if (it) drawCard(x, c.width, c.height, it);
   $('#vwPrev').hidden = $('#vwNext').hidden = solo || S.items.length < 2; $('#vwFlip').hidden = solo || !hasBack();
+  $('#vwPlus').hidden = solo || vw.back || !it; if ($('#vwPlus').hidden) $('#vwAdd').hidden = true;
   $('#vwFlip').textContent = vw.back ? 'Show front' : 'Show back'; $('#vwPos').textContent = solo ? '' : `${vw.i + 1} / ${S.items.length}`;
 }
-function vwOpen(o) { Object.assign(vw, { i: 0, back: false, draw: null, backOnly: false }, o); $('#view').hidden = false; vwDraw(); }
+function vwOpen(o) { dkHide(); $('#vwAdd').hidden = true; Object.assign(vw, { i: 0, back: false, draw: null, backOnly: false }, o); $('#view').hidden = false; vwDraw(); }
 function vwClose() {
-  if ($('#view').hidden) return; $('#view').hidden = true; const c = $('#vwCanvas'); c.width = c.height = 0;
+  if ($('#view').hidden) return; dkHide(); $('#vwAdd').hidden = true; $('#view').hidden = true; const c = $('#vwCanvas'); c.width = c.height = 0;
+  if (ed.it && $('#edit').classList.contains('open')) edSync();                   // anything changed in full screen shows in the editor behind it
   if (!vw.draw && !vw.backOnly && ed.it && !ed.isBack && S.items[vw.i] && S.items[vw.i] !== ed.it) openEditor(S.items[vw.i], false);   // carry on editing the card you stopped at
 }
-const vwStep = d => { const n = S.items.length; if (n > 1 && !vw.draw && !vw.backOnly) { vw.i = (vw.i + d + n) % n; vw.back = false; vwDraw(); } };
+const vwStep = d => { const n = S.items.length; if (n > 1 && !vw.draw && !vw.backOnly) { dkHide(); $('#vwAdd').hidden = true; vw.i = (vw.i + d + n) % n; vw.back = false; vwDraw(); } };
 $('#vwClose').onclick = vwClose; $('#vwPrev').onclick = () => vwStep(-1); $('#vwNext').onclick = () => vwStep(1);
-$('#vwFlip').onclick = () => { vw.back = !vw.back; vwDraw(); };
+$('#vwFlip').onclick = () => { dkHide(); vw.back = !vw.back; vwDraw(); };
+$('#vwPlus').onclick = () => { $('#vwAdd').hidden = !$('#vwAdd').hidden; };
+$('#vwAdd').onclick = e => {
+  const b = e.target.closest('button'), it = S.items[vw.i]; if (!b || !it || vw.draw || vw.backOnly || vw.back) return; const t = b.dataset.t, ov = it.ov = Array.isArray(it.ov) ? it.ov : [];
+  if (t === 'burst') ov.unshift({ t, s: uid(), x: .5, y: .3, z: 1, c: '#ffd400', r: 0 });
+  else ov.push(t === 'title' ? { t, s: 'Mega power', x: .5, y: .3, z: .8, c: '#ff3d7f', st: 'gold', r: -6, a: 30 } : { t, s: t === 'bubble' ? 'Hello!' : 'Your text', x: .5, y: t === 'bubble' ? .2 : .5, z: 1, c: '#ffffff' });
+  save(); dkOpenVw(t === 'burst' ? 0 : ov.length - 1);
+};
+{ // full screen: a tap picks the item under the finger; a drag moves the picked item
+  const c = $('#vwCanvas'); let last = null, moved = false, from = null;
+  const live = () => !vw.draw && !vw.backOnly && !vw.back && S.items[vw.i];
+  c.addEventListener('pointerdown', e => { if (!live()) return; last = from = [e.clientX, e.clientY]; moved = false; try { c.setPointerCapture(e.pointerId); } catch (err) {} });
+  c.addEventListener('pointermove', e => {
+    if (!last) return; if (!moved && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 6) moved = true; if (!moved) return;
+    const o = dk.where === 'vw' ? dkItem() : null; if (o) { o.x = clamp((+o.x || 0) + (e.clientX - last[0]) / c.clientWidth, 0, 1); o.y = clamp((+o.y || 0) + (e.clientY - last[1]) / c.clientHeight, 0, 1); vwDraw(); }
+    last = [e.clientX, e.clientY];
+  });
+  const end = e => {
+    if (!last) return; last = null; const it = live(); if (moved) { save(); return; }
+    if (e.type !== 'pointerup' || !it || !Array.isArray(it.ov) || !it.ov.length) return;
+    const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, asp = r.height / r.width;
+    const hit = it.ov.map((o, i) => [Math.hypot((+o.x || 0) - x, ((+o.y || 0) - y) * asp) / clamp(+o.z || 1, .6, 2), i]).sort((a, b) => a[0] - b[0])[0];
+    if (hit && hit[0] < .2 && !(dk.where === 'vw' && dk.i === hit[1] && dkItem())) dkOpenVw(hit[1]);
+  };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+}
 { let sx = null; const v = $('#view');
   v.addEventListener('touchstart', e => { sx = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
-  v.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) vwStep(dx < 0 ? 1 : -1); }, { passive: true }); }
+  v.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (!$('#ovDock').hidden || e.target.closest('#ovDock,#vwAdd')) return; if (Math.abs(dx) > 60) vwStep(dx < 0 ? 1 : -1); }, { passive: true }); }
 addEventListener('keydown', e => { if ($('#view').hidden) return; if (e.key === 'Escape') vwClose(); else if (e.key === 'ArrowLeft') vwStep(-1); else if (e.key === 'ArrowRight') vwStep(1); });
 addEventListener('resize', vwDraw);
 
@@ -2455,11 +2514,12 @@ function edSync() {
   edDraw();
 }
 function openEditor(it, isBack) {
+  dkHide();
   ed.it = it; ed.isBack = isBack; ed.ov = null;
   $('#edTitle').textContent = isBack ? 'Backing image' : 'Card';
   document.querySelectorAll('.frontonly').forEach(e => e.classList.toggle('hide', isBack));
   document.querySelectorAll('.backonly').forEach(e => e.classList.toggle('hide', !isBack));
-  const c = $('#edCanvas'); c.width = CARD_W * 8; c.height = S.set.h * 8; c.style.aspectRatio = `${CARD_W}/${S.set.h}`;
+  const c = $('#edCanvas'); c.width = CARD_W * 8; c.height = S.set.h * 8; c.style.aspectRatio = `${CARD_W}/${S.set.h}`; c.style.setProperty('--ar', String(S.set.h / CARD_W));
   edSync(); $('#edit').scrollTop = 0; openSheet('#edit');
 }
 const edit = fn => { if (!ed.it) return; fn(ed.it); save(); edSync(); };
@@ -2497,32 +2557,81 @@ $('#edFin').onclick = e => { const b = e.target.closest('button'); if (b) edit(i
 $('#edRar').onclick = e => { const b = e.target.closest('button'); if (b) edit(it => { it.rar = it.rar != null && (it.rar | 0) === +b.dataset.i ? null : +b.dataset.i; }); };
 // stickers, speech bubbles, text
 for (const m of STICKERS) { const b = el('button', null, m); b.dataset.s = m; b.setAttribute('aria-label', `Add ${m}`); $('#ovEmo').append(b); }
+const OV_NAME = { text: 'Text', bubble: 'Speech', sticker: 'Sticker', title: 'Title art', burst: 'Burst' };
 function ovList() {
   const it = ed.it, box = $('#ovList'); box.textContent = ''; if (!it) return;
   (it.ov || []).forEach((o, i) => {
-    const row = el('div', 'ovrow'), mv = el('button', null, '✥'), tx = el('input', 'field'), col = el('input'), del = el('button', null, '✕'), z = el('input');
-    mv.dataset.mv = i; mv.setAttribute('aria-pressed', String(ed.ov === i)); mv.setAttribute('aria-label', 'Move this item');
-    tx.value = o.s || ''; tx.dataset.i = i; tx.dataset.f = 's'; tx.maxLength = o.t === 'sticker' ? 4 : 60; tx.setAttribute('aria-label', 'Wording');
-    col.type = 'color'; col.value = o.c || '#ffffff'; col.dataset.i = i; col.dataset.f = 'c'; col.setAttribute('aria-label', 'Colour'); if (!(o.t === 'text' || o.t === 'burst' || (o.t === 'title' && o.st === 'own'))) col.style.visibility = 'hidden'; if (o.t === 'burst') { tx.value = 'Burst'; tx.disabled = true; }
-    del.dataset.del = i; del.setAttribute('aria-label', 'Remove'); z.type = 'range'; z.min = 30; z.max = 300; z.value = Math.round((o.z || 1) * 100); z.dataset.i = i; z.dataset.f = 'z'; z.setAttribute('aria-label', 'Size');
-    row.append(mv, tx, col, del, z);
-    {
-      const rng = (f, label, lo, hi) => { const w = el('label', 'lbl'), r = el('input'); w.style.gridColumn = '1/-1'; r.type = 'range'; r.min = lo; r.max = hi; r.step = 1; r.value = +o[f] || 0; r.dataset.i = i; r.dataset.f = f; w.append(document.createTextNode(label), r); return w; };
-      if (o.t === 'title') { const sel = el('select', 'field'); sel.style.gridColumn = '1/-1'; sel.dataset.i = i; sel.dataset.f = 'st'; sel.setAttribute('aria-label', 'Lettering style'); for (const [k, v] of Object.entries(TITLE_ART)) { const op = el('option', null, v.n); op.value = k; op.selected = k === (o.st || 'gold'); sel.append(op); } row.append(sel, rng('a', 'Curve', -100, 100), rng('p', 'Perspective: left end bigger ‹ › right end bigger', -100, 100)); }
-      row.append(rng('r', 'Turn', -60, 60));
-    }
-    box.append(row);
+    const row = el('div', 'ovrow slim'), mv = el('button', null, '✎'), tx = el('span'), del = el('button', null, '✕');
+    mv.dataset.mv = i; mv.setAttribute('aria-pressed', String(ed.ov === i)); mv.setAttribute('aria-label', 'Move and shape this item'); del.dataset.del = i; del.setAttribute('aria-label', 'Remove');
+    tx.append(el('small', null, OV_NAME[o.t] || 'Item'), document.createTextNode(o.t === 'burst' ? '' : String(o.s || ''))); row.append(mv, tx, del); box.append(row);
   });
 }
-const ovAdd = (t, s) => edit(it => { (it.ov = it.ov || []).push({ t, s, x: .5, y: t === 'bubble' ? .2 : .5, z: 1, c: '#ffffff' }); ed.ov = it.ov.length - 1; });
+/* the dock: icons, one big slider at a time, fine steps on − and ＋ */
+const DK_ICON = {
+  move: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+  size: '<rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M14 10l7-7M15 3h6v6"/>',
+  turn: '<path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/>',
+  curve: '<path d="M3 19Q12 1 21 19"/><path d="M6.5 19l1.2-2.6M12 12.6v-2.8M17.5 19l-1.2-2.6"/>',
+  persp: '<path d="M3 9.5L21 4v16L3 14.5z"/>',
+  del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', ok: '<path d="M4 12.5l5 5L20 6.5"/>', mid: '<path d="M12 3v18M4 8h16v8H4z"/>',
+};
+const dkSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${DK_ICON[k]}</svg>`;
+const DK_PROPS = {
+  move:  { n: 'Move' },
+  size:  { n: 'Size', lo: 30, hi: 300, step: 5, def: 100, get: o => Math.round((+o.z || 1) * 100), set: (o, v) => { o.z = v / 100; } },
+  turn:  { n: 'Turn', lo: -60, hi: 60, step: 1, def: 0, get: o => +o.r || 0, set: (o, v) => { o.r = v; } },
+  curve: { n: 'Curve', lo: -100, hi: 100, step: 5, def: 0, only: 'title', get: o => +o.a || 0, set: (o, v) => { o.a = v; } },
+  persp: { n: 'Perspective: one end bigger', lo: -100, hi: 100, step: 5, def: 0, only: 'title', get: o => +o.p || 0, set: (o, v) => { o.p = v; } },
+};
+const dk = { prop: 'size', it: null, i: null, where: 'ed' };      // where: 'ed' = the card editor, 'vw' = the full-screen view
+const dkItem = () => dk.it && dk.i != null && Array.isArray(dk.it.ov) ? dk.it.ov[dk.i] : null;
+const dkDraw = () => { if (dk.where === 'vw') vwDraw(); else edDraw(); };
+function dkSync() {
+  const o = dkItem(); if (!o) return; if (DK_PROPS[dk.prop].only && DK_PROPS[dk.prop].only !== o.t) dk.prop = 'size';
+  const P = DK_PROPS[dk.prop], tx = $('#dkText'); tx.hidden = o.t === 'burst'; tx.maxLength = o.t === 'sticker' ? 4 : 60; if (document.activeElement !== tx) tx.value = o.s || '';
+  $('#dkStyle').hidden = o.t !== 'title'; $('#dkStyle').value = TITLE_ART[o.st] ? o.st : 'gold';
+  const colOn = o.t === 'text' || o.t === 'burst' || (o.t === 'title' && o.st === 'own'); $('#dkCol').hidden = !colOn; if (colOn) $('#dkCol').value = isHex(o.c) ? o.c : '#ffffff';
+  document.querySelectorAll('#dkTabs button').forEach(b => { const Q = DK_PROPS[b.dataset.p]; b.hidden = !!Q.only && Q.only !== o.t; b.setAttribute('aria-pressed', String(b.dataset.p === dk.prop)); });
+  $('#dkMove').hidden = dk.prop !== 'move'; $('#dkSlide').hidden = dk.prop === 'move';
+  if (dk.prop !== 'move') { const r = $('#dkRange'); r.min = P.lo; r.max = P.hi; r.value = P.get(o); r.setAttribute('aria-label', P.n); $('#dkVal').textContent = P.get(o); }
+}
+function dkOpen(i) {                 // pick an item: the sheet goes to its top with a large preview, and the controls float below it
+  if (!ed.it || !ed.it.ov || !ed.it.ov[i]) return; Object.assign(dk, { it: ed.it, i, where: 'ed' }); ed.ov = i; const sh = $('#edit'); sh.classList.add('itemmode'); sh.scrollTop = 0; $('#ovDock').hidden = false; dkSync(); ovList(); dkDraw();
+}
+function dkOpenVw(i) {               // the same controls over the full-screen view
+  const it = S.items[vw.i]; if (!it || !Array.isArray(it.ov) || !it.ov[i]) return; Object.assign(dk, { it, i, where: 'vw' }); $('#ovDock').hidden = false; $('#view').classList.add('itemmode'); $('#vwAdd').hidden = true; dkSync(); vwDraw();
+}
+function dkHide() { const d = $('#ovDock'); if (d.hidden) return false; d.hidden = true; $('#edit').classList.remove('itemmode'); $('#view').classList.remove('itemmode'); ed.ov = null; dk.it = null; dk.i = null; return true; }
+function dkClose() { const where = dk.where; if (!dkHide()) return; if (where === 'vw') return vwDraw(); ovList(); edDraw(); $('#edOv').open = true; $('#edOv').scrollIntoView({ block: 'center' }); }
+{
+  $('#dkDel').innerHTML = dkSvg('del'); $('#dkDone').innerHTML = dkSvg('ok'); $('#dkMid').innerHTML = dkSvg('mid');
+  for (const [k, P] of Object.entries(DK_PROPS)) { const b = el('button', 'dkb'); b.dataset.p = k; b.innerHTML = dkSvg(k); b.setAttribute('aria-label', P.n); b.title = P.n; $('#dkTabs').append(b); }
+  for (const [k, v] of Object.entries(TITLE_ART)) { const op = el('option', null, v.n); op.value = k; $('#dkStyle').append(op); }
+  const put = fn => { const o = dkItem(); if (!o) return; fn(o); save(); dkSync(); dkDraw(); };
+  $('#dkTabs').onclick = e => { const b = e.target.closest('button'); if (b) { dk.prop = b.dataset.p; dkSync(); } };
+  $('#dkText').oninput = e => { const o = dkItem(); if (o) { o.s = e.target.value; save(); dkDraw(); } };
+  $('#dkStyle').onchange = e => put(o => { o.st = e.target.value; });
+  $('#dkCol').oninput = e => { const o = dkItem(); if (o) { o.c = e.target.value; save(); dkDraw(); } };
+  $('#dkRange').oninput = e => { const o = dkItem(), P = DK_PROPS[dk.prop]; if (o && P.set) { P.set(o, +e.target.value); $('#dkVal').textContent = e.target.value; save(); dkDraw(); } };
+  const step = d => put(o => { const P = DK_PROPS[dk.prop]; if (P.set) P.set(o, clamp(Math.round((P.get(o) + d * P.step) / P.step) * P.step, P.lo, P.hi)); });
+  $('#dkMinus').onclick = () => step(-1); $('#dkPlus').onclick = () => step(1);
+  $('#dkVal').onclick = () => put(o => { const P = DK_PROPS[dk.prop]; if (P.set) P.set(o, P.def); });
+  $('#dkMove').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'dkMid') return put(o => { o.x = .5; }); const [dx, dy] = b.dataset.n.split(',').map(Number); put(o => { o.x = clamp((+o.x || 0) + dx * .01, 0, 1); o.y = clamp((+o.y || 0) + dy * .01, 0, 1); }); };
+  $('#dkDel').onclick = () => { if (!dkItem()) return; dk.it.ov.splice(dk.i, 1); save(); dkClose(); };
+  $('#dkDone').onclick = dkClose;
+  if (window.visualViewport) {       // keep the controls above the on-screen keyboard where the page itself does not shrink (iPhone)
+    const fit = () => { const vv = window.visualViewport; $('#ovDock').style.bottom = Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + 'px'; };
+    window.visualViewport.addEventListener('resize', fit); window.visualViewport.addEventListener('scroll', fit);
+  }
+}
+const ovAdd = (t, s) => { edit(it => { (it.ov = it.ov || []).push({ t, s, x: .5, y: t === 'bubble' ? .2 : .5, z: 1, c: '#ffffff' }); ed.ov = it.ov.length - 1; }); dkOpen(ed.ov); };
 $('#ovText').onclick = () => ovAdd('text', 'Your text'); $('#ovBubble').onclick = () => ovAdd('bubble', 'Hello!');
-$('#ovTitle').onclick = () => edit(it => { (it.ov = it.ov || []).push({ t: 'title', s: 'Mega power', x: .5, y: .3, z: .8, c: '#ff3d7f', st: 'gold', r: -6, a: 30 }); ed.ov = it.ov.length - 1; });
-$('#ovBurst').onclick = () => edit(it => { (it.ov = it.ov || []).unshift({ t: 'burst', s: uid(), x: .5, y: .3, z: 1, c: '#ffd400', r: 0 }); ed.ov = 0; });
+$('#ovTitle').onclick = () => { edit(it => { (it.ov = it.ov || []).push({ t: 'title', s: 'Mega power', x: .5, y: .3, z: .8, c: '#ff3d7f', st: 'gold', r: -6, a: 30 }); ed.ov = it.ov.length - 1; }); dkOpen(ed.ov); };
+$('#ovBurst').onclick = () => { edit(it => { (it.ov = it.ov || []).unshift({ t: 'burst', s: uid(), x: .5, y: .3, z: 1, c: '#ffd400', r: 0 }); ed.ov = 0; }); dkOpen(0); };
 $('#ovEmo').onclick = e => { const b = e.target.closest('button'); if (b) ovAdd('sticker', b.dataset.s); };
-$('#ovList').addEventListener('input', e => { const o = ed.it && ed.it.ov && ed.it.ov[e.target.dataset.i], f = e.target.dataset.f; if (!o || !f) return; o[f] = f === 'z' ? +e.target.value / 100 : f === 'r' || f === 'a' || f === 'p' ? +e.target.value : e.target.value; save(); edDraw(); if (f === 'st') ovList(); });
 $('#ovList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !ed.it) return;
-  if (b.dataset.mv != null) { ed.ov = ed.ov === +b.dataset.mv ? null : +b.dataset.mv; ovList(); }
+  if (b.dataset.mv != null) dkOpen(+b.dataset.mv);
   else if (b.dataset.del != null) { ed.ov = null; edit(it => { it.ov.splice(+b.dataset.del, 1); }); }
 });
 // evolution link: choose another card as the one this evolves from
@@ -2580,14 +2689,24 @@ $('#edDel').onclick = () => {
 };
 { // drag to pan
   const c = $('#edCanvas'); let last = null;
-  c.addEventListener('pointerdown', e => { last = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); });
+  let down = null;
+  c.addEventListener('pointerdown', e => { last = [e.clientX, e.clientY]; down = [e.clientX, e.clientY, false]; c.setPointerCapture(e.pointerId); });
   c.addEventListener('pointermove', e => {
-    if (!last || !ed.it) return; const k = c.clientWidth * .45, o = ed.ov != null && ed.it.ov && ed.it.ov[ed.ov];
+    if (!last || !ed.it) return; if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) down[2] = true; if (down && !down[2]) return;       // under 6 px is a tap, not a drag
+    const k = c.clientWidth * .45, o = ed.ov != null && ed.it.ov && ed.it.ov[ed.ov];
     if (o) { o.x = clamp((+o.x || 0) + (e.clientX - last[0]) / c.clientWidth, 0, 1); o.y = clamp((+o.y || 0) + (e.clientY - last[1]) / c.clientHeight, 0, 1); }
     else { ed.it.px = clamp((ed.it.px || 0) + (e.clientX - last[0]) / k, -1, 1); ed.it.py = clamp((ed.it.py || 0) + (e.clientY - last[1]) / k, -1, 1); }      // the photo moves only when no item is picked
     last = [e.clientX, e.clientY]; edDraw();
   });
-  const end = () => { if (last) { last = null; save(); } };
+  const end = e => {
+    if (!last) return; last = null; save();
+    if (e && e.type === 'pointerup' && down && !down[2] && ed.it && Array.isArray(ed.it.ov) && ed.it.ov.length) {      // a tap: pick the nearest item if the tap landed near one
+      const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, asp = r.height / r.width;
+      const hit = ed.it.ov.map((o, i) => [Math.hypot((+o.x || 0) - x, ((+o.y || 0) - y) * asp) / clamp(+o.z || 1, .6, 2), i]).sort((a, b) => a[0] - b[0])[0];
+      if (hit && hit[0] < .2 && hit[1] !== ed.ov) dkOpen(hit[1]);
+    }
+    down = null;
+  };
   c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
 }
 // trading-card form
