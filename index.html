@@ -290,7 +290,7 @@ details>*:last-child{margin-bottom:12px}
 
   <section id="pages" aria-label="Sheets"></section>
   <button class="btn ghost" id="openBox">▣ Make a box for these cards</button>
-  <p class="foot">Photos stay on this device.<span>v1.30</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.31</span></p>
 </main>
 
 <div class="bar"><div>
@@ -1476,7 +1476,34 @@ addLabels('Profile cards', Object.assign({ 'prof.list1': 'Strengths', 'prof.list
   { 'prof.disc.D': 'Dominance', 'prof.disc.I': 'Influence', 'prof.disc.S': 'Steadiness', 'prof.disc.C': 'Conscientiousness',
     'prof.mb.E': 'Extraversion', 'prof.mb.I': 'Introversion', 'prof.mb.S': 'Sensing', 'prof.mb.N': 'Intuition', 'prof.mb.T': 'Thinking', 'prof.mb.F': 'Feeling', 'prof.mb.J': 'Judging', 'prof.mb.P': 'Perceiving',
     'prof.b5.0': 'Openness', 'prof.b5.1': 'Conscientiousness', 'prof.b5.2': 'Extraversion', 'prof.b5.3': 'Agreeableness', 'prof.b5.4': 'Neuroticism',
-    'prof.col.0': 'Red', 'prof.col.1': 'Yellow', 'prof.col.2': 'Green', 'prof.col.3': 'Blue', 'prof.ennea.type': 'Type' }));
+    'prof.col.0': 'Red', 'prof.col.1': 'Yellow', 'prof.col.2': 'Green', 'prof.col.3': 'Blue', 'prof.ennea.type': 'Type',
+    'prof.disc.lean': 'leaning', 'prof.disc.s0': 'Slight preference', 'prof.disc.s1': 'Moderate preference', 'prof.disc.s2': 'Strong preference', 'prof.disc.pri': 'Priorities',
+    'prof.mb.att.E': 'Extraverted', 'prof.mb.att.I': 'Introverted', 'prof.mb.lead': 'Leads with', 'prof.mb.then': 'then',
+    'prof.en.c0': 'Gut centre', 'prof.en.c1': 'Heart centre', 'prof.en.c2': 'Head centre', 'prof.en.wing': 'wing',
+    'prof.b5.lo': 'Low', 'prof.b5.mid': 'Mid', 'prof.b5.hi': 'High', 'prof.col.with': 'with' }));
+/* How the gradings combine. DISC: the four styles sit round a circle (D, I, S, C in turn), so a style can lean only towards a neighbour: 12 blends, each at
+   one of three strengths. The blend can be picked, or worked out from four scores by the app's own simple rule. Priorities are typed in by the person from
+   their own report: no publisher's list, wording or scoring is built in. Myers-Briggs: the four letters decide which mental function leads and which supports.
+   Enneagram: a wing is always a neighbouring type, and each type belongs to one of three centres. */
+const DISC_AT = { D: 225, I: 315, S: 45, C: 135 };            // degrees on the canvas: D top left, I top right, S bottom right, C bottom left
+const discNear = k => { const i = P_DISC.indexOf(k); return i < 0 ? [] : [P_DISC[(i + 3) % 4], P_DISC[(i + 1) % 4]]; };
+const discAngle = f => { const a = DISC_AT[f.d1] ?? 225, nb = discNear(f.d1); return (a + (f.d2 === nb[1] ? 30 : f.d2 === nb[0] ? -30 : 0) + 360) % 360; };
+const priList = f => String(f.dp ?? '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean).slice(0, 5);
+function discRes(f) {               // the style to show: as picked, or worked out from four scores (highest leads; it leans to the stronger neighbour if that one is close; strength from how far it stands out)
+  if (f.dsrc === 'scores') {
+    const sc = [0, 1, 2, 3].map(i => clamp(parseFloat(f['ds' + i]) || 0, 0, 100));
+    if (sc.some(v => v > 0)) {
+      const top = sc.indexOf(Math.max(...sc)), nb = [(top + 3) % 4, (top + 1) % 4].sort((a, b) => sc[b] - sc[a])[0], gap = sc[top] - (sc.reduce((a, b) => a + b, 0) - sc[top]) / 3;
+      return { d1: P_DISC[top], d2: sc[nb] >= sc[top] * .7 ? P_DISC[nb] : '', ds: gap < 12 ? 0 : gap < 30 ? 1 : 2, sc };
+    }
+  }
+  return { d1: P_DISC.includes(f.d1) ? f.d1 : 'D', d2: f.d2, ds: f.ds, sc: null };
+}
+const mbType = f => P_MB.map((pr, i) => pr.includes(f['m' + i]) ? f['m' + i] : pr[0]);
+function mbStack(f) {               // [leading, supporting] as [function letter, attitude letter], e.g. INTP → [['T','I'], ['N','E']]
+  const [ei, sn, tf, jp] = mbType(f), ext = jp === 'J' ? tf : sn, int = jp === 'J' ? sn : tf; return ei === 'E' ? [[ext, 'E'], [int, 'I']] : [[int, 'I'], [ext, 'E']];
+}
+const enNear = n => [(n + 7) % 9 + 1, n % 9 + 1], enCentre = n => [8, 9, 1].includes(n) ? 0 : n <= 4 ? 1 : 2;
 const P_WORDS = {
   role: ['Finance Analyst', 'Product Manager', 'Data Engineer', 'Team Lead', 'Designer', 'Account Manager', 'Project Coordinator'], team: ['Finance', 'Operations', 'People and Culture', 'Technology', 'Customer Care'],
   bio: ['Happiest turning a messy problem into a tidy plan. Coffee first, questions second.', 'Ten years of making things run on time. Always up for a whiteboard session.', 'Likes clear goals, short meetings and a good spreadsheet.', 'New to the team and keen to learn how everything fits together.'],
@@ -1487,7 +1514,7 @@ const P_WORDS = {
 const some = (a, n) => a.slice().sort(() => Math.random() - .5).slice(0, n);
 function fillProfile(f) {
   return Object.assign(f, { role: pick(P_WORDS.role), team: pick(P_WORDS.team), bio: pick(P_WORDS.bio), l1: some(P_WORDS.l1, 3).join('\n'), l2: some(P_WORDS.l2, 2).join('\n'), ask: pick(P_WORDS.ask),
-    d1: pick(P_DISC), d2: pick(['', 'D', 'I', 'S', 'C']), m0: pick(P_MB[0]), m1: pick(P_MB[1]), m2: pick(P_MB[2]), m3: pick(P_MB[3]), en: 1 + rnd(9), wing: '', b0: 30 + rnd(70), b1: 30 + rnd(70), b2: 20 + rnd(80), b3: 30 + rnd(70), b4: 10 + rnd(60),
+    d1: pick(P_DISC), d2: '', ds: 1, dp: '', dsrc: 'pick', ds0: '', ds1: '', ds2: '', ds3: '', dv: 'wheel', m0: pick(P_MB[0]), m1: pick(P_MB[1]), m2: pick(P_MB[2]), m3: pick(P_MB[3]), en: 1 + rnd(9), wing: '', b0: 30 + rnd(70), b1: 30 + rnd(70), b2: 20 + rnd(80), b3: 30 + rnd(70), b4: 10 + rnd(60),
     c1: rnd(4), c2: '', t1: 'Strategic', t2: 'Learner', t3: 'Relator', t4: '', t5: '', ownName: f.ownName || '', ownVal: f.ownVal || '' });
 }
 const linesOf = (t, n) => String(t || '').split(/\n|;/).map(x => x.replace(/^[\s•\-*]+/, '').trim()).filter(Boolean).slice(0, n);
@@ -1500,7 +1527,7 @@ function drawProfile(c, W, H, it, img) {
   const lineCount = (t, maxW) => { let n = 1, line = ''; for (const w of t.split(/\s+/)) { const t2 = line ? line + ' ' + w : w; if (c.measureText(t2).width > maxW && line) { n++; line = w; } else line = t2; } return n; };
   c.font = `700 20px ${TF}`; let pillRows = 1, px0 = 0; if (sysK === 'top5') for (const t of [f.t1, f.t2, f.t3, f.t4, f.t5].map(q => String(q || '').trim()).filter(Boolean)) { const tw = Math.min(cw, c.measureText(t).width + 58); if (px0 + tw > cw + 1) { pillRows++; px0 = 0; } px0 += tw + 8; }
   c.font = `500 21px ${TF}`; const bioN = bioT ? Math.min(5, lineCount(bioT, cw)) : 0;
-  const sysH = !sysK ? 0 : 36 + ({ disc: 78, mbti: 78, ennea: 72, big5: 106, colour: 92, own: 50 }[sysK] ?? pillRows * 44 - 4);
+  const sysH = !sysK ? 0 : 36 + ({ disc: f.dv === 'tiles' ? 78 : 134, mbti: 104, ennea: 96, big5: 106, colour: 114, own: 50 }[sysK] ?? pillRows * 44 - 4);
   const need = 100 + sysH + (bioN ? bioN * 28 + 14 : 0) + (nRows ? 40 + nRows * 28 : 0) + (String(f.ask || '').trim() ? 48 : 0) + 26;
   const ph = Math.round(clamp(h - 2 * B - need, h * .37, h * .52)), py = B + ph; drawPhoto(c, B, B, 744 - 2 * B, ph, it, img);
   poly(c, [[B, py - 22], [744 - B, py - 66], [744 - B, py + 4], [B, py + 4]]); c.fillStyle = '#fff'; c.fill();                      // the panel rises to the right under the photo
@@ -1515,19 +1542,41 @@ function drawProfile(c, W, H, it, img) {
   const tiles = (items, hh) => { const n = items.length, gap = 10, tw = (cw - gap * (n - 1)) / n; items.forEach(([big, small, bg, fg, ring], i) => { const x = L + i * (tw + gap); rr(c, x, y, tw, hh, 12); c.fillStyle = bg; c.fill(); if (ring) { c.lineWidth = 4; c.strokeStyle = ring; rr(c, x + 2, y + 2, tw - 4, hh - 4, 10); c.stroke(); } c.fillStyle = fg; c.textAlign = 'center'; c.font = `800 44px ${TF}`; c.fillText(big, x + tw / 2, y + 48); fitText(c, small, '700', 13, 8, tw - 12); c.textAlign = 'center'; c.fillText(small, x + tw / 2, y + hh - 11); }); c.textAlign = 'left'; };
   if (sys) {
     const label = sys === 'own' ? String(f.ownName || '').trim() : tr('prof.sys.' + sys); if (label) { cap(label, L, y + 14); y += 24; } else y += 6;
-    if (sys === 'disc') { tiles(P_DISC.map((k, i) => [k, tr('prof.disc.' + k), f.d1 === k ? PCOL[i] : PALE, f.d1 === k ? (i === 1 ? INK : '#fff') : f.d2 === k ? INK : '#9aa3ad', f.d2 === k ? PCOL[i] : null]), 78); y += 78; }
-    else if (sys === 'mbti') { tiles(P_MB.map((pr, i) => { const k = pr.includes(f['m' + i]) ? f['m' + i] : pr[0]; return [k, tr('prof.mb.' + k), acc, '#fff', null]; }), 78); y += 78; }
+    if (sys === 'disc' && f.dv !== 'tiles') {
+      const g = discRes(f), R0 = 56, wx = L + R0 + 8, wy = y + R0 + 8, mi = Math.max(0, P_DISC.indexOf(g.d1)), near = discNear(P_DISC[mi]), lean = near.includes(g.d2) ? g.d2 : '', ang = discAngle(g) * Math.PI / 180, st = clamp(g.ds == null || g.ds === '' ? 1 : parseInt(g.ds, 10) || 0, 0, 2);
+      P_DISC.forEach((k, i) => { const a0 = (DISC_AT[k] - 45) * Math.PI / 180; c.beginPath(); c.moveTo(wx, wy); c.arc(wx, wy, R0, a0, a0 + Math.PI / 2); c.closePath(); c.globalAlpha = i === mi ? 1 : k === lean ? .5 : .2; c.fillStyle = PCOL[i]; c.fill(); c.globalAlpha = 1;
+        const la = DISC_AT[k] * Math.PI / 180; c.font = `800 20px ${TF}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = i === mi ? PCOL[i] : k === lean ? INK : '#9aa3ad'; c.fillText(k, wx + Math.cos(la) * (R0 + 15), wy + Math.sin(la) * (R0 + 15)); });
+      c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(wx - R0, wy); c.lineTo(wx + R0, wy); c.moveTo(wx, wy - R0); c.lineTo(wx, wy + R0); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.5; for (const q of [.46, .73]) { c.beginPath(); c.arc(wx, wy, R0 * q, 0, 7); c.stroke(); }      // three rings: slight, moderate, strong
+      const dr = R0 * [.3, .6, .87][st], dx = wx + Math.cos(ang) * dr, dy = wy + Math.sin(ang) * dr; c.beginPath(); c.arc(dx, dy, 9, 0, 7); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke(); c.textBaseline = 'alphabetic';
+      const tx = L + 2 * R0 + 52, tw = R - tx, blend = P_DISC[mi] + lean; c.textAlign = 'left'; c.fillStyle = PCOL[mi] === PCOL[1] ? '#b88900' : PCOL[mi]; c.font = `800 40px ${TF}`; c.fillText(blend, tx, y + 38); const bw = c.measureText(blend).width + 12;
+      const words = tr('prof.disc.' + P_DISC[mi]) + (lean ? `, ${tr('prof.disc.lean')} ${tr('prof.disc.' + lean)}` : ''); c.fillStyle = INK; fitText(c, words, '700', 18, 11, tw - bw); c.textAlign = 'left'; c.fillText(words, tx + bw, y + 24);
+      c.fillStyle = GREY; fitText(c, tr('prof.disc.s' + st), '600', 16, 11, tw - bw); c.textAlign = 'left'; c.fillText(tr('prof.disc.s' + st), tx + bw, y + 44);
+      const pri = priList(f); let px = tx, py2 = y + 76; if (pri.length) cap(tr('prof.disc.pri'), tx, y + 68, GREY);
+      pri.forEach(t => { c.font = `700 15px ${TF}`; const w = Math.min(tw, c.measureText(t).width + 20); if (px + w > R + 1) { px = tx; py2 += 30; } rr(c, px, py2, w, 25, 12.5); c.fillStyle = PALE; c.fill(); c.fillStyle = INK; c.textAlign = 'left'; c.fillText(t, px + 10, py2 + 18, w - 16); px += w + 6; });
+      if (g.sc) { c.font = `700 13px ${TF}`; c.fillStyle = GREY; c.textAlign = 'left'; if (!pri.length) c.fillText(P_DISC.map((k, i) => `${k} ${Math.round(g.sc[i])}`).join('   '), tx, y + 76, tw); }
+      y += 134;
+    }
+    else if (sys === 'disc') { const g = discRes(f); tiles(P_DISC.map((k, i) => [k, tr('prof.disc.' + k), g.d1 === k ? PCOL[i] : PALE, g.d1 === k ? (i === 1 ? INK : '#fff') : g.d2 === k ? INK : '#9aa3ad', g.d2 === k ? PCOL[i] : null]), 78); y += 78; }
+    else if (sys === 'mbti') {
+      tiles(mbType(f).map(k => [k, tr('prof.mb.' + k), acc, '#fff', null]), 78); const [a, b] = mbStack(f), nm = ([fn, at]) => `${tr('prof.mb.att.' + at)} ${tr('prof.mb.' + fn)}`;
+      const line = `${mbType(f).join('')}  ·  ${tr('prof.mb.lead')} ${nm(a)}, ${tr('prof.mb.then')} ${nm(b)}`; c.fillStyle = INK; fitText(c, line, '600', 17, 11, cw); c.textAlign = 'left'; c.fillText(line, L, y + 100); y += 104;
+    }
     else if (sys === 'ennea') {
-      const en = clamp(parseInt(f.en, 10) || 1, 1, 9), wing = parseInt(f.wing, 10), r = 27, step = (cw - 150 - 2 * r) / 8;
+      const en = clamp(parseInt(f.en, 10) || 1, 1, 9), w0 = parseInt(f.wing, 10), wing = enNear(en).includes(w0) ? w0 : 0, r = 27, step = (cw - 150 - 2 * r) / 8;
       for (let i = 1; i <= 9; i++) { const x = L + r + (i - 1) * step, on = i === en; c.beginPath(); c.arc(x, y + 36, on ? r + 5 : r, 0, 7); c.fillStyle = on ? acc : PALE; c.fill(); if (i === wing && !on) { c.lineWidth = 4; c.strokeStyle = acc; c.stroke(); } c.fillStyle = on ? '#fff' : '#9aa3ad'; c.textAlign = 'center'; c.font = `800 ${on ? 34 : 24}px ${TF}`; c.fillText(String(i), x, y + (on ? 48 : 45)); }
-      c.textAlign = 'right'; c.fillStyle = INK; c.font = `800 34px ${TF}`; c.fillText(`${tr('prof.ennea.type')} ${en}${wing >= 1 && wing <= 9 ? 'w' + wing : ''}`, R, y + 48, 140); c.textAlign = 'left'; y += 72;
+      c.textAlign = 'right'; c.fillStyle = INK; c.font = `800 34px ${TF}`; c.fillText(`${tr('prof.ennea.type')} ${en}${wing ? 'w' + wing : ''}`, R, y + 48, 140); c.textAlign = 'left';
+      const cen = enCentre(en), grp = [[8, 9, 1], [2, 3, 4], [5, 6, 7]][cen], x0 = L + r + (grp[0] - 1) * step, x1 = L + r + (grp[2] - 1) * step; c.strokeStyle = acc; c.lineWidth = 3; c.lineCap = 'round';      // a bar under the three types of this card's centre (8-9-1 wraps round the ends)
+      c.beginPath(); if (cen === 0) { c.moveTo(L + r + 7 * step - 20, y + 76); c.lineTo(L + r + 8 * step + 20, y + 76); c.moveTo(L + r - 20, y + 76); c.lineTo(L + r + 20, y + 76); } else { c.moveTo(x0 - 20, y + 76); c.lineTo(x1 + 20, y + 76); } c.stroke(); c.lineCap = 'butt';
+      const capT = tr('prof.en.c' + cen) + (wing ? `  ·  ${tr('prof.en.wing')} ${wing}` : ''); c.fillStyle = GREY; c.font = `600 16px ${TF}`; c.textAlign = 'right'; c.fillText(capT, R, y + 82, 150); c.textAlign = 'left'; y += 96;
     } else if (sys === 'big5') {
-      for (let i = 0; i < 5; i++) { const v = clamp(parseInt(f['b' + i], 10) || 0, 0, 100), yy = y + i * 21; c.font = `700 15px ${TF}`; c.fillStyle = INK; c.textAlign = 'left'; c.fillText(tr('prof.b5.' + i), L, yy + 15, 190); rr(c, L + 200, yy + 3, cw - 250, 13, 6.5); c.fillStyle = PALE; c.fill(); if (v) { rr(c, L + 200, yy + 3, Math.max(13, (cw - 250) * v / 100), 13, 6.5); c.fillStyle = acc; c.fill(); } c.fillStyle = GREY; c.textAlign = 'right'; c.fillText(String(v), R, yy + 15); }
+      for (let i = 0; i < 5; i++) { const v = clamp(parseInt(f['b' + i], 10) || 0, 0, 100), yy = y + i * 21; c.font = `700 15px ${TF}`; c.fillStyle = INK; c.textAlign = 'left'; c.fillText(tr('prof.b5.' + i), L, yy + 15, 190); rr(c, L + 200, yy + 3, cw - 262, 13, 6.5); c.fillStyle = PALE; c.fill(); if (v) { rr(c, L + 200, yy + 3, Math.max(13, (cw - 262) * v / 100), 13, 6.5); c.fillStyle = acc; c.globalAlpha = v < 35 ? .45 : v > 65 ? 1 : .72; c.fill(); c.globalAlpha = 1; } c.fillStyle = GREY; c.textAlign = 'right'; c.font = `700 13px ${TF}`; c.fillText(`${tr(v < 35 ? 'prof.b5.lo' : v > 65 ? 'prof.b5.hi' : 'prof.b5.mid')} ${v}`, R, yy + 15, 48); }
       c.textAlign = 'left'; y += 106;
     } else if (sys === 'colour') {
       const a = parseInt(f.c1, 10), b = f.c2 === '' || f.c2 == null ? -1 : parseInt(f.c2, 10), step = cw / 4;
       for (let i = 0; i < 4; i++) { const x = L + step * (i + .5), on = i === a, sec = i === b && !on; c.globalAlpha = on || sec ? 1 : .22; c.beginPath(); c.arc(x, y + 32, on ? 30 : sec ? 23 : 17, 0, 7); c.fillStyle = PCOL[i]; c.fill(); c.globalAlpha = 1; if (on) { c.lineWidth = 4; c.strokeStyle = INK; c.beginPath(); c.arc(x, y + 32, 36, 0, 7); c.stroke(); } c.textAlign = 'center'; c.font = `${on ? 800 : 600} 15px ${TF}`; c.fillStyle = on || sec ? INK : '#9aa3ad'; c.fillText(tr('prof.col.' + i), x, y + 86, step - 8); }
-      c.textAlign = 'left'; y += 92;
+      const blendT = a >= 0 && a < 4 ? tr('prof.col.' + a) + (b >= 0 && b < 4 && b !== a ? ` ${tr('prof.col.with')} ${tr('prof.col.' + b)}` : '') : ''; c.textAlign = 'left'; c.fillStyle = INK; c.font = `700 17px ${TF}`; c.fillText(blendT, L, y + 110, cw);
+      c.textAlign = 'left'; y += 114;
     } else if (sys === 'top5') {
       const list = [f.t1, f.t2, f.t3, f.t4, f.t5].map(x => String(x || '').trim()).filter(Boolean); let x = L, yy = y; c.font = `700 20px ${TF}`;
       list.forEach((t, i) => { const tw = Math.min(cw, c.measureText(t).width + 58); if (x + tw > R + 1) { x = L; yy += 44; } rr(c, x, yy, tw, 36, 18); c.fillStyle = i ? PALE : acc; c.fill(); c.fillStyle = i ? acc : '#fff'; c.textAlign = 'center'; c.font = `800 16px ${TF}`; c.fillText(String(i + 1), x + 19, yy + 24); c.textAlign = 'left'; c.fillStyle = i ? INK : '#fff'; c.font = `700 20px ${TF}`; c.fillText(t, x + 36, yy + 25, tw - 46); x += tw + 8; });
@@ -1553,12 +1602,20 @@ function drawProfile(c, W, H, it, img) {
 }
 FRAMES.profile = {
   make: name => fillProfile({ kind: 'profile', name, sys: 'disc', col: rnd(TT_COLS.length) }), fill: fillProfile, draw: drawProfile,
+  picked: (f, k) => { if (k === 'd1' && !discNear(f.d1).includes(f.d2)) f.d2 = ''; if (k === 'en' && !enNear(+f.en).includes(+f.wing)) f.wing = ''; },
   fields: f => {
     const out = [{ k: 'role', l: 'Role', t: 'text', max: 40 }, { k: 'team', l: 'Team', t: 'text', max: 30 }, { k: 'col', l: 'Colour', t: 'pick', sw: true, opts: TT_COLS.map((c2, i) => ({ v: i, bg: `linear-gradient(135deg,${c2[0]},${c2[1]})` })) },
       { k: 'sys', l: 'Assessment', t: 'pick', opts: Object.keys(PSYS).map(k => ({ v: k, l: k === 'none' || k === 'own' ? PSYS[k] : tr('prof.sys.' + k) })) }];
-    if (f.sys === 'disc') out.push({ k: 'd1', l: 'Main style', t: 'pick', opts: P_DISC.map(k => ({ v: k, l: `${k} · ${tr('prof.disc.' + k)}` })) }, { k: 'd2', l: 'Second style (optional)', t: 'pick', opts: [{ v: '', l: 'None' }].concat(P_DISC.map(k => ({ v: k, l: k }))) });
-    else if (f.sys === 'mbti') P_MB.forEach((pr, i) => out.push({ k: 'm' + i, l: `Letter ${i + 1}`, t: 'pick', half: true, opts: pr.map(k => ({ v: k, l: `${k} · ${tr('prof.mb.' + k)}` })) }));
-    else if (f.sys === 'ennea') out.push({ k: 'en', l: tr('prof.ennea.type'), t: 'pick', opts: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ({ v: i, l: String(i) })) }, { k: 'wing', l: 'Wing (optional)', t: 'num' });
+    if (f.sys === 'disc') {
+      out.push({ k: 'dsrc', l: 'Result', t: 'pick', opts: [{ v: 'pick', l: 'Pick the style' }, { v: 'scores', l: 'Work it out from four scores' }] });
+      if (f.dsrc === 'scores') out.push(...P_DISC.map((k, i) => ({ k: 'ds' + i, l: `${k} score (0–100)`, t: 'num' })), { t: 'note', l: 'The highest score leads. It leans towards the stronger neighbour if that score is at least 70% of it, and the strength comes from how far it stands above the other three. This is the app’s own simple rule, not a publisher’s scoring.' });
+      else out.push({ k: 'd1', l: 'Main style', t: 'pick', opts: P_DISC.map(k => ({ v: k, l: `${k} · ${tr('prof.disc.' + k)}` })) },
+        { k: 'd2', l: 'Leans towards (a style can only lean to a neighbour)', t: 'pick', opts: [{ v: '', l: 'Neither' }].concat(discNear(f.d1).map(k => ({ v: k, l: `${f.d1}${k} · ${tr('prof.disc.' + k)}` }))) },
+        { k: 'ds', l: 'How strong', t: 'pick', opts: [0, 1, 2].map(i => ({ v: i, l: tr('prof.disc.s' + i) })) });
+      out.push({ k: 'dp', l: `${tr('prof.disc.pri')} from your own report (optional, up to 5, separated by commas)`, t: 'text', max: 90 }, { k: 'dv', l: 'Show as', t: 'pick', opts: [{ v: 'wheel', l: 'Wheel' }, { v: 'tiles', l: 'Four tiles' }] });
+    }
+    else if (f.sys === 'mbti') { const [a, b] = mbStack(f), nm = ([fn, at]) => `${tr('prof.mb.att.' + at)} ${tr('prof.mb.' + fn)}`; P_MB.forEach((pr, i) => out.push({ k: 'm' + i, l: i ? `Letter ${i + 1}` : `Letter 1 · ${mbType(f).join('')}: ${tr('prof.mb.lead').toLowerCase()} ${nm(a)}, ${tr('prof.mb.then')} ${nm(b)}`, t: 'pick', half: i > 0, opts: pr.map(k => ({ v: k, l: `${k} · ${tr('prof.mb.' + k)}` })) })); }
+    else if (f.sys === 'ennea') { const en = clamp(parseInt(f.en, 10) || 1, 1, 9); out.push({ k: 'en', l: tr('prof.ennea.type'), t: 'pick', opts: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ({ v: i, l: String(i) })) }, { k: 'wing', l: `Wing (always a neighbour) · ${tr('prof.en.c' + enCentre(en))}`, t: 'pick', opts: [{ v: '', l: 'None' }].concat(enNear(en).map(i => ({ v: i, l: `${en}w${i}` }))) }); }
     else if (f.sys === 'big5') for (let i = 0; i < 5; i++) out.push({ k: 'b' + i, l: `${tr('prof.b5.' + i)} (0–100)`, t: 'num' });
     else if (f.sys === 'colour') out.push({ k: 'c1', l: 'Main colour', t: 'pick', opts: [0, 1, 2, 3].map(i => ({ v: i, l: tr('prof.col.' + i) })) }, { k: 'c2', l: 'Second colour (optional)', t: 'pick', opts: [{ v: '', l: 'None' }].concat([0, 1, 2, 3].map(i => ({ v: i, l: tr('prof.col.' + i) }))) });
     else if (f.sys === 'top5') for (let i = 1; i <= 5; i++) out.push({ k: 't' + i, l: `No. ${i}`, t: 'text', half: true, max: 24 });
@@ -2522,11 +2579,12 @@ $('#tcForm').addEventListener('input', e => {
 function frBuild() {
   const box = $('#frFields'), f = ed.it && ed.it.fr; box.textContent = ''; if (!f || !FRAMES[f.kind]) return;
   for (const d of FRAMES[f.kind].fields(f)) {
+    if (d.t === 'note') { box.append(el('p', 'hint ff full', d.l)); continue; }
     if (d.t === 'toggle') { const w = el('label', 'switch ff full'), i = el('input'); i.type = 'checkbox'; i.dataset.k = d.k; i.checked = !!f[d.k]; w.append(i, el('span', null, d.l)); box.append(w); continue; }
     const w = el('div', 'ff' + (d.t === 'num' || d.half ? '' : ' full')); w.append(el('span', 'lbl', d.l));
     if (d.t === 'pick') {
       const ch = el('div', d.sw ? 'sw' : 'chips');
-      for (const o of d.opts) { const b = el('button', null, d.sw ? null : o.l); b.dataset.k = d.k; b.dataset.v = o.v; if (d.sw) { b.style.background = o.bg; b.setAttribute('aria-label', `Colour ${o.v + 1}`); } b.setAttribute('aria-pressed', String(String(f[d.k]) === String(o.v))); ch.append(b); }
+      for (const o of d.opts) { const b = el('button', null, d.sw ? null : o.l); b.dataset.k = d.k; b.dataset.v = o.v; if (d.sw) { b.style.background = o.bg; b.setAttribute('aria-label', `Colour ${o.v + 1}`); } if (d.multi) b.dataset.m = d.multi; b.setAttribute('aria-pressed', String(d.multi ? String(f[d.k] ?? '').split(',').includes(String(o.v)) : String(f[d.k]) === String(o.v))); ch.append(b); }
       w.append(ch);
     } else {
       const i = el(d.t === 'area' ? 'textarea' : 'input', 'field'); i.dataset.k = d.k; if (d.t === 'num') i.inputMode = 'numeric'; if (d.max) i.maxLength = d.max;
@@ -2542,13 +2600,13 @@ $('#frFields').addEventListener('input', e => { const k = e.target.dataset.k; if
 $('#frFields').addEventListener('change', e => { if (e.target.type === 'checkbox') frEdit(f => { f[e.target.dataset.k] = e.target.checked; }); });
 $('#frFields').addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b) return;
-  frEdit(f => { const v = b.dataset.v, k = b.dataset.k; f[k] = /^\d+$/.test(v) ? +v : v; const F = FRAMES[f.kind]; if (F.picked) F.picked(f, k); frBuild(); packBuild(styleOf(ed.it)); });
+  frEdit(f => { const v = b.dataset.v, k = b.dataset.k; if (b.dataset.m) { const cur = String(f[k] ?? '').split(',').filter(x => x !== ''), at = cur.indexOf(v); if (at >= 0) cur.splice(at, 1); else { cur.push(v); while (cur.length > +b.dataset.m) cur.shift(); } f[k] = cur.join(','); } else f[k] = /^\d+$/.test(v) ? +v : v; const F = FRAMES[f.kind]; if (F.picked) F.picked(f, k); frBuild(); packBuild(styleOf(ed.it)); });
 });
 
 // pack settings on the card: what every card of this style shares (Trumps has its own block in its form)
 const PACK_KEYS = {
   tc: () => Object.keys(LBL['Monster cards']), fantasy: () => Object.keys(LBL['Fantasy cards']), duel: () => Object.keys(LBL['Duel cards']),
-  profile: f => ['prof.list1', 'prof.list2', 'prof.ask'].concat(f.sys === 'disc' ? ['prof.sys.disc'].concat(P_DISC.map(k => 'prof.disc.' + k)) : f.sys === 'mbti' ? ['prof.sys.mbti'].concat(P_MB.flat().map(k => 'prof.mb.' + k)) : f.sys === 'big5' ? ['prof.sys.big5', 0, 1, 2, 3, 4].map((k, i) => i ? 'prof.b5.' + k : k) : f.sys === 'colour' ? ['prof.sys.colour', 0, 1, 2, 3].map((k, i) => i ? 'prof.col.' + k : k) : f.sys === 'ennea' ? ['prof.sys.ennea', 'prof.ennea.type'] : f.sys === 'top5' ? ['prof.sys.top5'] : []),
+  profile: f => ['prof.list1', 'prof.list2', 'prof.ask'].concat(f.sys === 'disc' ? ['prof.sys.disc'].concat(P_DISC.map(k => 'prof.disc.' + k), ['prof.disc.lean', 'prof.disc.s0', 'prof.disc.s1', 'prof.disc.s2', 'prof.disc.pri']) : f.sys === 'mbti' ? ['prof.sys.mbti'].concat(P_MB.flat().map(k => 'prof.mb.' + k), ['prof.mb.att.E', 'prof.mb.att.I', 'prof.mb.lead', 'prof.mb.then']) : f.sys === 'big5' ? ['prof.sys.big5', 0, 1, 2, 3, 4].map((k, i) => i ? 'prof.b5.' + k : k).concat(['prof.b5.lo', 'prof.b5.mid', 'prof.b5.hi']) : f.sys === 'colour' ? ['prof.sys.colour', 0, 1, 2, 3].map((k, i) => i ? 'prof.col.' + k : k).concat(['prof.col.with']) : f.sys === 'ennea' ? ['prof.sys.ennea', 'prof.ennea.type', 'prof.en.wing', 'prof.en.c0', 'prof.en.c1', 'prof.en.c2'] : f.sys === 'top5' ? ['prof.sys.top5'] : []),
   sport: f => { const sp = SPORTS[f.sport] ? f.sport : 'Football'; return ['sport.' + sp, `sport.${sp}.0`, `sport.${sp}.1`, `sport.${sp}.2`, 'sport.quote', 'sport.rookie']; },
 };
 function packBuild(style) {
@@ -2560,6 +2618,11 @@ function packBuild(style) {
   if (custom) btn('Edit this frame’s design and levels', () => { const F = getFrame(it.fr.fid); if (F) { fd.back = it; fdOpen(F); } });
   if (style === 'tc') { head('Evolution levels'); field('levels', CFG.levels.join(', '), 'Basic, Stage 1, Stage 2'); }
   if (style === 'tc' || style === 'duel') btn('Edit types: symbols, names and colours', () => { closeSheets(); suRender(); openSheet('#setup'); $('#suTypes').scrollIntoView({ block: 'center' }); });
+  if (style === 'profile') {
+    head('Names of the two lists'); const ch = el('div', 'chips'); ch.style.margin = '0';
+    for (const pr of [['Strengths', 'Weaknesses'], ['Motivators', 'Stressors'], ['At my best', 'Under pressure'], ['Superpowers', 'Still learning']]) { const b = el('button', null, pr.join(' / ')); b.setAttribute('aria-pressed', String(tr('prof.list1') === pr[0] && tr('prof.list2') === pr[1])); b.onclick = () => { CFG.labels['prof.list1'] = pr[0]; CFG.labels['prof.list2'] = pr[1]; saveCfg(); frBuild(); packBuild('profile'); edDraw(); }; ch.append(b); }
+    box.append(ch);
+  }
   if (style === 'profile') btn('Use this card’s team, colour and assessment on every Profile card', () => {
     const f = it.fr; let n = 0; for (const x of S.items) if (x !== it && x.fr && x.fr.kind === 'profile') { Object.assign(x.fr, { team: f.team, col: f.col, sys: f.sys, ownName: f.ownName }); n++; }
     save(); toast(n ? `Applied to ${n} other card${n > 1 ? 's' : ''}` : 'No other Profile cards yet');
