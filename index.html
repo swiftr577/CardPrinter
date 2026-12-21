@@ -291,7 +291,7 @@ details>*:last-child{margin-bottom:12px}
 
   <section id="pages" aria-label="Sheets"></section>
   <button class="btn ghost" id="openBox">▣ Make a box for these cards</button>
-  <p class="foot">Photos stay on this device.<span>v1.33</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.34</span></p>
 </main>
 
 <div class="bar"><div>
@@ -2120,8 +2120,9 @@ function drawOverlays(c, W, H, it) {
     else if (o.t === 'title') {                           // big gradient lettering with an outline and a little depth; can tilt and curve
       const tx = String(o.s || 'TITLE').toUpperCase(), size = 104 * z, P = TITLE_ART[o.st] || TITLE_ART.gold, own = o.st === 'own' && isHex(o.c) ? o.c : null, arc = clamp(+o.a || 0, -100, 100) / 100 * 1.5;
       c.translate(x, y); c.rotate((+o.r || 0) * Math.PI / 180); c.font = `italic 900 ${size}px ${fontOf('narrow')}`; c.textBaseline = 'alphabetic';
-      const chars = [...tx], ws = chars.map(ch => c.measureText(ch).width), tw = ws.reduce((a, b) => a + b, 0), rad = arc ? tw / Math.abs(arc) : 0;
-      const each = fn => { let pos = -tw / 2; chars.forEach((ch, i) => { const mid = pos + ws[i] / 2; pos += ws[i]; c.save(); if (arc) { const ph = mid / rad, sgn = arc > 0 ? 1 : -1; c.translate(Math.sin(ph) * rad, sgn * (1 - Math.cos(ph)) * rad); c.rotate(sgn * ph); } else c.translate(mid, 0); fn(ch); c.restore(); }); };
+      const chars = [...tx], w0 = chars.map(ch => c.measureText(ch).width), t0 = w0.reduce((a, b) => a + b, 0) || 1, per = clamp(+o.p || 0, -100, 100) / 100 * .62; let run = 0;
+      const sc = w0.map(w => { const t = (run + w / 2) / t0; run += w; return 1 + per * (2 * t - 1); }), ws = w0.map((w, i) => w * sc[i]), tw = ws.reduce((a, b) => a + b, 0), rad = arc ? tw / Math.abs(arc) : 0;      // per > 0: the right-hand end is the big one
+      const each = fn => { let pos = -tw / 2; chars.forEach((ch, i) => { const mid = pos + ws[i] / 2; pos += ws[i]; c.save(); if (arc) { const ph = mid / rad, sgn = arc > 0 ? 1 : -1; c.translate(Math.sin(ph) * rad, sgn * (1 - Math.cos(ph)) * rad); c.rotate(sgn * ph); } else c.translate(mid, 0); if (per) { c.translate(0, -size * .34); c.scale(sc[i], sc[i]); c.translate(0, size * .34); } fn(ch); c.restore(); }); };
       const g = c.createLinearGradient(0, -size * .78, 0, size * .12), stops = own ? ['#ffffff', mixHex(own, '#ffffff', .35), own, mixHex(own, '#000000', .35)] : P.g; stops.forEach((k, i) => g.addColorStop(i / (stops.length - 1), k));
       const dark = own ? mixHex(own, '#000000', .78) : P.d; c.lineJoin = 'round'; c.textAlign = 'center';
       for (let i = 7; i >= 1; i--) each(ch => { c.fillStyle = dark; c.strokeStyle = dark; c.lineWidth = size * .13; c.strokeText(ch, i * size * .012, i * size * .014); });
@@ -2507,7 +2508,7 @@ function ovList() {
     row.append(mv, tx, col, del, z);
     {
       const rng = (f, label, lo, hi) => { const w = el('label', 'lbl'), r = el('input'); w.style.gridColumn = '1/-1'; r.type = 'range'; r.min = lo; r.max = hi; r.step = 1; r.value = +o[f] || 0; r.dataset.i = i; r.dataset.f = f; w.append(document.createTextNode(label), r); return w; };
-      if (o.t === 'title') { const sel = el('select', 'field'); sel.style.gridColumn = '1/-1'; sel.dataset.i = i; sel.dataset.f = 'st'; sel.setAttribute('aria-label', 'Lettering style'); for (const [k, v] of Object.entries(TITLE_ART)) { const op = el('option', null, v.n); op.value = k; op.selected = k === (o.st || 'gold'); sel.append(op); } row.append(sel, rng('a', 'Curve', -100, 100)); }
+      if (o.t === 'title') { const sel = el('select', 'field'); sel.style.gridColumn = '1/-1'; sel.dataset.i = i; sel.dataset.f = 'st'; sel.setAttribute('aria-label', 'Lettering style'); for (const [k, v] of Object.entries(TITLE_ART)) { const op = el('option', null, v.n); op.value = k; op.selected = k === (o.st || 'gold'); sel.append(op); } row.append(sel, rng('a', 'Curve', -100, 100), rng('p', 'Perspective: left end bigger ‹ › right end bigger', -100, 100)); }
       row.append(rng('r', 'Turn', -60, 60));
     }
     box.append(row);
@@ -2518,7 +2519,7 @@ $('#ovText').onclick = () => ovAdd('text', 'Your text'); $('#ovBubble').onclick 
 $('#ovTitle').onclick = () => edit(it => { (it.ov = it.ov || []).push({ t: 'title', s: 'Mega power', x: .5, y: .3, z: .8, c: '#ff3d7f', st: 'gold', r: -6, a: 30 }); ed.ov = it.ov.length - 1; });
 $('#ovBurst').onclick = () => edit(it => { (it.ov = it.ov || []).unshift({ t: 'burst', s: uid(), x: .5, y: .3, z: 1, c: '#ffd400', r: 0 }); ed.ov = 0; });
 $('#ovEmo').onclick = e => { const b = e.target.closest('button'); if (b) ovAdd('sticker', b.dataset.s); };
-$('#ovList').addEventListener('input', e => { const o = ed.it && ed.it.ov && ed.it.ov[e.target.dataset.i], f = e.target.dataset.f; if (!o || !f) return; o[f] = f === 'z' ? +e.target.value / 100 : f === 'r' || f === 'a' ? +e.target.value : e.target.value; save(); edDraw(); if (f === 'st') ovList(); });
+$('#ovList').addEventListener('input', e => { const o = ed.it && ed.it.ov && ed.it.ov[e.target.dataset.i], f = e.target.dataset.f; if (!o || !f) return; o[f] = f === 'z' ? +e.target.value / 100 : f === 'r' || f === 'a' || f === 'p' ? +e.target.value : e.target.value; save(); edDraw(); if (f === 'st') ovList(); });
 $('#ovList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !ed.it) return;
   if (b.dataset.mv != null) { ed.ov = ed.ov === +b.dataset.mv ? null : +b.dataset.mv; ovList(); }
@@ -2583,7 +2584,7 @@ $('#edDel').onclick = () => {
   c.addEventListener('pointermove', e => {
     if (!last || !ed.it) return; const k = c.clientWidth * .45, o = ed.ov != null && ed.it.ov && ed.it.ov[ed.ov];
     if (o) { o.x = clamp((+o.x || 0) + (e.clientX - last[0]) / c.clientWidth, 0, 1); o.y = clamp((+o.y || 0) + (e.clientY - last[1]) / c.clientHeight, 0, 1); }
-    else ed.it.px = clamp((ed.it.px || 0) + (e.clientX - last[0]) / k, -1, 1); ed.it.py = clamp((ed.it.py || 0) + (e.clientY - last[1]) / k, -1, 1);
+    else { ed.it.px = clamp((ed.it.px || 0) + (e.clientX - last[0]) / k, -1, 1); ed.it.py = clamp((ed.it.py || 0) + (e.clientY - last[1]) / k, -1, 1); }      // the photo moves only when no item is picked
     last = [e.clientX, e.clientY]; edDraw();
   });
   const end = () => { if (last) { last = null; save(); } };
