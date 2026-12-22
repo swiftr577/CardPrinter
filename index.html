@@ -321,7 +321,7 @@ details>*:last-child{margin-bottom:12px}
 
   <section id="pages" aria-label="Sheets"></section>
   <button class="btn ghost" id="openBox">▣ Make a box for these cards</button>
-  <p class="foot">Photos stay on this device.<span>v1.52</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.53</span></p>
 </main>
 
 <div class="bar"><div>
@@ -2989,7 +2989,7 @@ function markLines() {           // crop marks in mm, top-left origin → [x1,y1
 const thumbs = new Map();          // id → { key, cv }
 function thumb(it, scale) {
   const pack = it.tt ? [S.set.tt, S.items.filter(x => x.tt).indexOf(it), S.items.filter(x => x.tt).length] : 0;
-  const key = JSON.stringify([it, CARD_W, S.set.h, pack, cfgVer, scale, setName(), numText(it), evoFrom(cardObj(it))], (k, v) => k === '_st' ? undefined : v);
+  const key = JSON.stringify([it, CARD_W, S.set.h, pack, cfgVer, scale, setName(), numText(it), evoFrom(cardObj(it)), isLand(it)], (k, v) => k === '_st' ? undefined : v);
   let e = thumbs.get(it.id);
   if (!e || e.key !== key) {
     const cv = (e && e.cv) || document.createElement('canvas'); cv.width = CARD_W * scale; cv.height = S.set.h * scale;
