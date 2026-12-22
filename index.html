@@ -307,7 +307,7 @@ details>*:last-child{margin-bottom:12px}
 
   <section id="pages" aria-label="Sheets"></section>
   <button class="btn ghost" id="openBox">▣ Make a box for these cards</button>
-  <p class="foot">Photos stay on this device.<span>v1.39</span></p>
+  <p class="foot">Photos stay on this device.<span>v1.40</span></p>
 </main>
 
 <div class="bar"><div>
@@ -2449,13 +2449,13 @@ function vwOpen(o) { dkHide(); $('#vwAdd').hidden = true; Object.assign(vw, { i:
 function vwClose() {
   if ($('#view').hidden) return; dkHide(); $('#vwAdd').hidden = true; $('#view').hidden = true; const c = $('#vwCanvas'); c.width = c.height = 0;
   if (ed.it && $('#edit').classList.contains('open')) edSync();
-  if (vw.backOnly) { if ($('#bdes').classList.contains('open') && S.back && S.back.design) bdSync(); render(); }      // the backing designer and the main screen pick up what was changed here                   // anything changed in full screen shows in the editor behind it
+  if (vw.backOnly || vw.backTouched) { vw.backTouched = false; if ($('#bdes').classList.contains('open') && S.back && S.back.design) bdSync(); render(); }      // the backing designer and the main screen pick up what was changed here                   // anything changed in full screen shows in the editor behind it
   if (!vw.draw && !vw.backOnly && ed.it && !ed.isBack && S.items[vw.i] && S.items[vw.i] !== ed.it) openEditor(S.items[vw.i], false);   // carry on editing the card you stopped at
 }
 /* Redrawing a whole print-size card for every finger movement is what made adjusting an item jerky. Instead the card without the picked item is drawn
    once and kept; each frame is that picture plus the one item, at most once per screen refresh. A moment after the last change the card is drawn
    properly again, which puts the item back in its true layer and under any special finish. */
-const vwTarget = () => vw.draw ? null : vw.backOnly ? (hasBack() ? S.back : null) : vw.back ? null : (S.items[vw.i] || null);      // a card's front, or the backing when that is what was opened
+const vwTarget = () => vw.draw ? null : vw.backOnly || vw.back ? (hasBack() ? S.back : null) : (S.items[vw.i] || null);      // a card's front, or the backing: opened on its own, or reached with “Show back”
 const bdParts = new WeakMap();
 function bdItems(D) {                // a designed backing's own logo and two lines of words, dressed up as items so the same controls can move and size them
   let a = bdParts.get(D); if (a) return a; bdNorm(D); const hasLogo = () => !!(D.logo && imgs.get(D.logo));
@@ -2469,10 +2469,11 @@ function bdItems(D) {                // a designed backing's own logo and two li
 const vwList = t => !t ? [] : t.design ? bdItems(t.design).concat(Array.isArray(t.ov) ? t.ov : []) : (Array.isArray(t.ov) ? t.ov : []);
 function vwBase() {
   const it = dk.card, o = dk.where === 'vw' ? dkItem() : null, c = $('#vwCanvas'); if (!it || !o || o.part || !c.width) return null;      // the design's own parts are quick to redraw whole
-  const key = `${it.id}|${c.width}x${c.height}`; if (vw.base && vw.base.key === key && vw.base.o === o) return vw.base;
+  const key = `${it.id}|${c.width}x${c.height}|${vw.back ? vw.i : ''}`; if (vw.base && vw.base.key === key && vw.base.o === o) return vw.base;
   const b = (vw.base && vw.base.cv) || document.createElement('canvas'); b.width = c.width; b.height = c.height;
-  OVF.skip = o; try { drawCard(b.getContext('2d'), b.width, b.height, it); } finally { OVF.skip = null; }
-  return (vw.base = { cv: b, key, o });
+  const fin = it === S.back && vw.back && !vw.backOnly && S.items[vw.i] ? backFinOf(S.items[vw.i]) : null;
+  OVF.skip = o; try { if (fin) drawBackFin(b.getContext('2d'), b.width, b.height, fin); else drawCard(b.getContext('2d'), b.width, b.height, it); } finally { OVF.skip = null; }
+  return (vw.base = { cv: b, key: key, o });
 }
 function vwSprite(B) {               // the picked item on its own, drawn once at the middle of a see-through canvas; while it is only being moved, moving that picture is all a frame costs
   const o = B.o, c = $('#vwCanvas'), key = JSON.stringify(Object.assign({}, o, { x: 0, y: 0 })); if (B.spKey === key) return B.sp;
@@ -2695,7 +2696,7 @@ function dkOpen(i) {                 // pick an item: the sheet goes to its top 
   if (!ed.it || !ed.it.ov || !ed.it.ov[i]) return; Object.assign(dk, { it: ed.it, card: ed.it, i, where: 'ed' }); ed.ov = i; const sh = $('#edit'); sh.classList.add('itemmode'); sh.scrollTop = 0; $('#ovDock').hidden = false; dkSync(); ovList(); dkDraw();
 }
 function dkOpenVw(i) {               // the same controls over the full-screen view
-  const card = vwTarget(), list = vwList(card); if (!card || !list[i]) return; vwDropBase(); Object.assign(dk, { it: { ov: list }, card, i, where: 'vw' }); $('#ovDock').hidden = false; $('#vwAdd').hidden = true; dkSync();
+  const card = vwTarget(), list = vwList(card); if (!card || !list[i]) return; if (card === S.back) vw.backTouched = true; vwDropBase(); Object.assign(dk, { it: { ov: list }, card, i, where: 'vw' }); $('#ovDock').hidden = false; $('#vwAdd').hidden = true; dkSync();
   const v = $('#view'); v.style.setProperty('--dock', $('#ovDock').offsetHeight + 'px'); v.classList.add('itemmode'); vwDraw();
   setTimeout(() => { if (dk.where === 'vw' && dkItem() && !$('#view').hidden) vwBase(); }, 40);
 }
